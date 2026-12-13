@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ContentOpenRow, ContentPath, useContentHeading } from "../components/content-editor/ContentPath.jsx";
 import AssignLessonModal from "../components/content-editor/AssignLessonModal.jsx";
 import ShareContentModal from "../components/content-editor/ShareContentModal.jsx";
 import ContentMetaChips from "../components/pybotclass/content/ContentMetaChips.jsx";
@@ -131,6 +132,12 @@ function CompactMenu({ label, disabled, children }) {
 export default function ContentEditorPage() {
   const { contentId } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const structureMode = searchParams.get("structure");
+  const showFullStructure = structureMode === "all";
+  const selectedUnitId = searchParams.get("unit");
+  const [focusedLessons, setFocusedLessons] = useState({});
+
   const loginPath = `/dashboard/content/${contentId}`;
   const { user, loading: authLoading, profileError, supabase } = useRequireSession(loginPath);
 
@@ -249,6 +256,17 @@ export default function ContentEditorPage() {
     }
     if (!authLoading && user) void load();
   }, [authLoading, user, load, navigate]);
+
+  const selectedUnit = units.find((unit) => unit.id === selectedUnitId);
+  const headingRef = useContentHeading(showFullStructure ? "all" : selectedUnit?.id || "units");
+  const showStructure = (mode, unitId = null) => {
+    const next = new URLSearchParams(searchParams);
+    if (mode === "all") next.set("structure", "all");
+    else next.delete("structure");
+    if (unitId) next.set("unit", unitId);
+    else next.delete("unit");
+    setSearchParams(next, { preventScrollReset: true });
+  };
 
   const allUnitIds = useMemo(() => units.map((u) => u.id), [units]);
   const allLessonIds = useMemo(
@@ -584,12 +602,19 @@ export default function ContentEditorPage() {
           <button type="button" className="pbc-btn pbc-btn--primary" onClick={openCreateUnit} disabled={busy}>
             + {t("pcNewUnit")}
           </button>
+          <button type="button" className="pbc-btn pbc-btn--ghost" onClick={() => showStructure(showFullStructure ? "unit" : "all")} disabled={busy}>
+            {t(showFullStructure ? "pcPathByUnit" : "pcPathShowAll")}
+          </button>
+          {showFullStructure ? (
+            <>
           <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={expandAll} disabled={busy}>
             {t("pcExpandAll")}
           </button>
           <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={collapseAll} disabled={busy}>
             {t("pcCollapseAll")}
           </button>
+            </>
+          ) : null}
           <button type="button" className="pbc-btn pbc-btn--ghost" onClick={() => setShareOpen(true)} disabled={busy}>
             {t("pcShare")}
           </button>
@@ -615,33 +640,53 @@ export default function ContentEditorPage() {
           </button>
         </div>
 
+        {showFullStructure ? (
+          <section aria-label={t("pcPathShowAll")}>
+            <h2 className="pbc-content-path__heading" tabIndex={-1} ref={headingRef}>{t("pcPathShowAll")}</h2>
         <ContentTableOfContents
           units={units}
           lessonsByUnit={lessonsByUnit}
           itemsByLesson={itemsByLesson}
           onNavigate={onTocNavigate}
         />
+          </section>
+        ) : null}
 
         {units.length === 0 ? (
           <div className="pbc-content-editor__empty" role="status">
             <p>{t("pcNoUnitsYet")}</p>
           </div>
+        ) : !showFullStructure && !selectedUnit ? (
+          <section aria-label={t("pcPathUnits")}>
+            <ContentPath title={t("pcPathUnits")} parents={[content.title]} headingRef={headingRef} />
+            <p>{t("pcPathChooseUnit")}</p>
+            <ul className="pbc-content-level-list">
+              {units.map((unit) => <li key={unit.id}><ContentOpenRow title={unit.title || t("pcUnitFallback")}
+                description={unit.description} onOpen={() => showStructure("unit", unit.id)} /></li>)}
+            </ul>
+          </section>
         ) : (
-          <div className="pbc-structure-tree">
+          <div className={`pbc-structure-tree${showFullStructure ? "" : " pbc-structure-tree--focused"}`}>
+            {!showFullStructure ? <ContentPath title={selectedUnit.title} parents={[content.title]}
+              onBack={() => showStructure("unit")} backLabel={t("pcPathBackUnits")} headingRef={headingRef} /> : null}
             {units.map((unit, unitIndex) => {
-              const unitOpen = expandedUnits[unit.id] !== false;
+              if (!showFullStructure && unit.id !== selectedUnit?.id) return null;
+              const unitOpen = !showFullStructure || expandedUnits[unit.id] !== false;
               const lessons = lessonsByUnit[unit.id] ?? [];
               return (
                 <section key={unit.id} id={`unit-${unit.id}`} className="pbc-structure-unit">
                   <div className="pbc-structure-row pbc-structure-row--unit">
+                    {showFullStructure ? (
                     <button
                       type="button"
                       className="pbc-structure-toggle"
+                      aria-label={unit.title}
                       aria-expanded={unitOpen}
                       onClick={() => toggleUnit(unit.id)}
                     >
                       {unitOpen ? "▾" : "▸"}
                     </button>
+                    ) : null}
                     <span className="pbc-structure-row__title">
                       <span className="pbc-type-badge">{t(`pcUnitType_${unit.unit_type || "unit"}`)}</span>{" "}
                       {unitIndex + 1} — {unit.title}
@@ -705,11 +750,12 @@ export default function ContentEditorPage() {
 
                   {unitOpen ? (
                     <div className="pbc-structure-children">
+                      {!showFullStructure ? <h3>{t("pcPathLessons")}</h3> : null}
                       {lessons.length === 0 ? (
                         <p className="pbc-structure-empty">{t("pcNoLessonsYet")}</p>
                       ) : (
                         lessons.map((lesson, lessonIndex) => {
-                          const lessonOpen = expandedLessons[lesson.id] !== false;
+                          const lessonOpen = showFullStructure ? expandedLessons[lesson.id] !== false : Boolean(focusedLessons[lesson.id]);
                           const items = itemsByLesson[lesson.id] ?? [];
                           return (
                             <div key={lesson.id} id={`lesson-${lesson.id}`} className="pbc-structure-lesson">
@@ -717,14 +763,19 @@ export default function ContentEditorPage() {
                                 <button
                                   type="button"
                                   className="pbc-structure-toggle"
+                                  aria-label={`${t("pcPathMaterials")}: ${lesson.title}`}
                                   aria-expanded={lessonOpen}
-                                  onClick={() => toggleLesson(lesson.id)}
+                                  onClick={() => showFullStructure ? toggleLesson(lesson.id) : setFocusedLessons((prev) => ({ ...prev, [lesson.id]: !prev[lesson.id] }))}
                                 >
                                   {lessonOpen ? "▾" : "▸"}
                                 </button>
                                 <span className="pbc-structure-row__title">
                                   <span className="pbc-type-badge">{t("pcItemType_lesson")}</span>{" "}
-                                  {unitIndex + 1}.{lessonIndex + 1} — {lesson.title}
+                                  {showFullStructure ? `${unitIndex + 1}.${lessonIndex + 1} — ${lesson.title}` : (
+                                    <Link to={`/dashboard/content/${contentId}/lessons/${lesson.id}`} aria-label={`${t("pcPathOpenLesson")}: ${lesson.title}`}>
+                                      {lesson.title}
+                                    </Link>
+                                  )}
                                 </span>
                                 <div className="pbc-structure-row__actions">
                                   <div className="pbc-order-btns">

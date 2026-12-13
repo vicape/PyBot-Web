@@ -1,0 +1,68 @@
+.pbc-content-path {
+  display: grid;
+  justify-items: start;
+  gap: .45rem;
+  min-width: 0;
+  margin-block: .5rem .85rem;
+}
+.pbc-content-path__parents {
+  margin: 0;
+  color: var(--pbc-text-muted, #475569);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.pbc-content-path__heading {
+  margin: 0;
+  color: var(--pbc-text, #0f172a);
+  font-size: clamp(1.35rem, 4vw, 1.75rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  scroll-margin-block-start: 1rem;
+}
+.pbc-content-path__back { min-height: 44px; text-align: left; overflow-wrap: anywhere; }
+.pbc-content-open-row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  padding: .7rem .85rem;
+  color: var(--pbc-text, #0f172a);
+  background: var(--pbc-panel-solid, #fff);
+  border: 1px solid var(--pbc-border, #dbe3ef);
+  border-radius: .7rem;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.pbc-content-open-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.pbc-content-open-row small { display: block; margin-top: .2rem; color: var(--pbc-text-muted, #475569); }
+.pbc-content-open-row__cue { white-space: nowrap; color: var(--pbc-primary, #2563eb); }
+.pbc-content-open-row:hover { border-color: var(--pbc-primary, #2563eb); }
+.pbc-content-open-row:focus-visible,
+.pbc-content-path__heading:focus-visible { outline: 2px solid var(--pbc-primary, #2563eb); outline-offset: 2px; }
+.pbc-content-level-list {
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+  margin: .5rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.pbc-content-level-section { margin: .6rem 0 1.25rem; min-width: 0; overflow-wrap: anywhere; }
+.pbc-content-level-section > h3 { margin: 0 0 .5rem; }
+@media (max-width: 600px) {
+  .pbc-structure-tree--focused .pbc-structure-children,
+  .pbc-structure-tree--focused .pbc-structure-items { padding-inline-start: .35rem; margin-inline-start: 0; }
+}
+.pbc-content-path,
+.pbc-content-reader__header,
+.pbc-content-reader__overview-head { scroll-margin-block-start: 1rem; }
+.pbc-content-reader__lesson-list .pbc-content-reader__lesson-row--unit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pbc-content-reader__header-row { flex-wrap: wrap; }
+.pbc-content-open-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .3rem; }

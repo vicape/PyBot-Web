@@ -26,6 +26,7 @@ import {
   isEmbeddedEvidenceItemType,
   itemSubmissionVersionLabel,
 } from "../../platform/activityItemSubmissions.js";
+import { ContentOpenRow, ContentPath, useContentHeading } from "./ContentPath.jsx";
 import { normalizeReadOnlyFencedCode } from "./normalizeReadOnlyFencedCode.js";
 
 function ReadOnlyDoc({ docKey, initialContent }) {
@@ -518,76 +519,70 @@ function ReaderOutline({
   );
 }
 
-function OverviewMode({ model, onOpenLesson, aggregates, learningStatus = null }) {
+function OverviewMode({ model, onOpenUnit, onOpenLesson, aggregates, learningStatus = null, headingRef }) {
   const firstLessonId = model.orderedLessons[0]?.id;
-
   return (
     <div className="pbc-content-reader pbc-content-reader--overview">
       <header className="pbc-content-reader__overview-head">
-        {model.title ? <h2 className="pbc-content-reader__title">{model.title}</h2> : null}
-        {model.description ? (
-          <p className="pbc-content-reader__description">{model.description}</p>
-        ) : null}
+        <h2 className="pbc-content-path__heading" tabIndex={-1} ref={headingRef}>{model.title || t("pcNavContent")}</h2>
+        {model.description ? <p className="pbc-content-reader__description">{model.description}</p> : null}
         <ProgressPercent aggregates={aggregates} learningStatus={learningStatus} />
         {firstLessonId ? (
-          <button
-            type="button"
-            className="pbc-btn pbc-btn--primary"
-            onClick={() => onOpenLesson(firstLessonId)}
-          >
+          <button type="button" className="pbc-btn pbc-btn--primary" onClick={() => onOpenLesson(firstLessonId)}>
             {t("pcStartLesson")}
           </button>
         ) : null}
       </header>
+      <section className="pbc-content-level-section" aria-label={t("pcPathUnits")}>
+        <h3>{t("pcPathUnits")}</h3>
+        <ul className="pbc-content-level-list">
+          {model.units.map((unit) => {
+            const progress = aggregates?.units?.[unit.id];
+            return (
+              <li key={unit.id}>
+                <ContentOpenRow title={unit.title || t("pcUnitFallback")} description={unit.description}
+                  onOpen={() => onOpenUnit(unit.id)}
+                  meta={<span className="pbc-content-open-row__meta">
+                    {unit.unitType ? <span className="pbc-content-toc__badge">{t(`pcUnitType_${unit.unitType}`)}</span> : null}
+                    <MinutesBadge minutes={unit.estimatedMinutes} />
+                    {progress && !progress.emptyRequired ? <span className="pbc-pill pbc-pill--muted">{progress.percent}%</span> : null}
+                  </span>}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}
 
-      <div className="pbc-content-reader__structure" aria-label={t("pcReaderOutline")}>
-        {(model.units || []).map((unit) => {
-          const unitAgg = aggregates?.units?.[unit.id];
-          return (
-            <section key={unit.id} className="pbc-content-reader__unit">
-              <div className="pbc-content-reader__unit-head">
-                <h3 className="pbc-content-reader__unit-title">{unit.title || t("pcUnitFallback")}</h3>
-                {unit.unitType ? (
-                  <span className="pbc-content-toc__badge">{t(`pcUnitType_${unit.unitType}`)}</span>
-                ) : null}
-                <MinutesBadge minutes={unit.estimatedMinutes} />
-                {unitAgg && !unitAgg.emptyRequired ? (
-                  <span className="pbc-pill pbc-pill--muted">{unitAgg.percent}%</span>
-                ) : null}
-              </div>
-              {unit.description ? (
-                <p className="pbc-content-reader__unit-desc">{unit.description}</p>
-              ) : null}
-              <ul className="pbc-content-reader__lesson-list">
-                {(unit.lessons || []).map((lesson) => {
-                  const lp = aggregates?.lessons?.[lesson.id];
-                  return (
-                    <li key={lesson.id} className="pbc-content-reader__lesson-row">
-                      <div className="pbc-content-reader__lesson-meta">
-                        <span className="pbc-content-reader__lesson-title">
-                          {lesson.title || t("pcUntitled")}
-                        </span>
-                        <LessonTypeBadge itemType={lesson.itemType} />
-                        <MinutesBadge minutes={lesson.estimatedMinutes} />
-                        {lp && !lp.emptyRequired ? (
-                          <span className="pbc-pill pbc-pill--muted">{lp.percent}%</span>
-                        ) : null}
-                      </div>
-                      <button
-                        type="button"
-                        className="pbc-btn pbc-btn--ghost pbc-content-reader__open-btn"
-                        onClick={() => onOpenLesson(lesson.id)}
-                      >
-                        {t("pcOpen")}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+function ReaderUnit({ unit, model, onBack, onOpenLesson, aggregates, headingRef }) {
+  return (
+    <div className="pbc-content-reader pbc-content-reader--overview">
+      <ContentPath title={unit.title || t("pcUnitFallback")} parents={model.sourceType === "unit" ? [] : [model.title]} onBack={onBack}
+        backLabel={t("pcPathBackUnits")} headingRef={headingRef} />
+      {unit.description ? <p className="pbc-content-reader__description">{unit.description}</p> : null}
+      <section className="pbc-content-level-section" aria-label={t("pcPathLessons")}>
+        <h3>{t("pcPathLessons")}</h3>
+        {!unit.lessons.length ? <p>{t("pcNoLessonsYet")}</p> : (
+          <ul className="pbc-content-reader__lesson-list">
+            {unit.lessons.map((lesson) => {
+              const progress = aggregates?.lessons?.[lesson.id];
+              return (
+                <li key={lesson.id} className="pbc-content-reader__lesson-row pbc-content-reader__lesson-row--unit">
+                  <div className="pbc-content-reader__lesson-meta">
+                    <LessonTypeBadge itemType={lesson.itemType} />
+                    <MinutesBadge minutes={lesson.estimatedMinutes} />
+                    {progress && !progress.emptyRequired ? <span className="pbc-pill pbc-pill--muted">{progress.percent}%</span> : null}
+                  </div>
+                  <ContentOpenRow title={lesson.title || t("pcUntitled")} onOpen={() => onOpenLesson(lesson.id)} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
@@ -597,6 +592,8 @@ function LessonMode({
   selectedLessonId,
   onSelectLesson,
   onBack,
+  onOverview,
+  headingRef,
   learningObjectives,
   aggregates,
   progressByItemId,
@@ -637,6 +634,9 @@ function LessonMode({
     <div className="pbc-content-reader pbc-content-reader--lesson">
       <header className="pbc-content-reader__header">
         <div className="pbc-content-reader__header-row">
+          <button type="button" className="pbc-btn pbc-btn--ghost pbc-content-path__back" onClick={onBack}>
+            <span aria-hidden="true">←</span> {t("pcPathBackUnit")}
+          </button>
           <button
             type="button"
             className="pbc-content-reader__nav-toggle"
@@ -660,7 +660,7 @@ function LessonMode({
             ) : null}
           </div>
         </div>
-        <h2 id="pbc-reader-lesson-title" className="pbc-content-reader__lesson-heading">
+        <h2 id="pbc-reader-lesson-title" className="pbc-content-reader__lesson-heading pbc-content-path__heading" tabIndex={-1} ref={headingRef}>
           {lesson.title || t("pcUntitled")}
         </h2>
       </header>
@@ -672,7 +672,7 @@ function LessonMode({
           onSelectLesson={onSelectLesson}
           open={indexOpen}
           onClose={() => setIndexOpen(false)}
-          onBackToOverview={onBack}
+          onBackToOverview={onOverview}
           overviewTitle={model.title}
           lessonProgress={aggregates?.lessons}
         />
@@ -744,9 +744,15 @@ function ProgressiveMultiLessonReader({
   const model = useMemo(() => buildSnapshotReaderModel(snapshot), [snapshot]);
   const learningObjectives = useMemo(() => resolveLearningObjectives(snapshot), [snapshot]);
   const [selectedLessonId, setSelectedLessonId] = useState(null);
+  const [selectedUnitId, setSelectedUnitId] = useState(null);
+  const lesson = model?.orderedLessons?.find((row) => row.id === selectedLessonId);
+  const assignedUnit = model?.sourceType === "unit" ? model.units?.[0] : null;
+  const unit = assignedUnit || model?.units?.find((row) => row.id === selectedUnitId);
+  const headingRef = useContentHeading(lesson?.id || unit?.id || "units");
 
   useEffect(() => {
     setSelectedLessonId(null);
+    setSelectedUnitId(null);
   }, [snapshot?.sourceId, snapshot?.sourceType]);
 
   if (!model || model.mode !== "multi") return null;
@@ -755,15 +761,14 @@ function ProgressiveMultiLessonReader({
     return <p className="auth-card__muted">{t("pcNoContentToShow")}</p>;
   }
 
-  if (!selectedLessonId) {
-    return (
-      <OverviewMode
-        model={model}
-        onOpenLesson={setSelectedLessonId}
-        aggregates={aggregates}
-        learningStatus={learningStatus}
-      />
-    );
+  const showOverview = () => { setSelectedLessonId(null); setSelectedUnitId(null); };
+  if (!lesson && !unit) {
+    return <OverviewMode model={model} onOpenUnit={setSelectedUnitId} onOpenLesson={setSelectedLessonId}
+      aggregates={aggregates} learningStatus={learningStatus} headingRef={headingRef} />;
+  }
+  if (!lesson) {
+    return <ReaderUnit unit={unit} model={model} onBack={assignedUnit ? undefined : showOverview} onOpenLesson={setSelectedLessonId}
+      aggregates={aggregates} headingRef={headingRef} />;
   }
 
   return (
@@ -771,7 +776,9 @@ function ProgressiveMultiLessonReader({
       model={model}
       selectedLessonId={selectedLessonId}
       onSelectLesson={setSelectedLessonId}
-      onBack={() => setSelectedLessonId(null)}
+      onBack={() => { setSelectedLessonId(null); setSelectedUnitId(lesson.unitId || null); }}
+      onOverview={showOverview}
+      headingRef={headingRef}
       learningObjectives={learningObjectives}
       aggregates={aggregates}
       progressByItemId={progressByItemId}

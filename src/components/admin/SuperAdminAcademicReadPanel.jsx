@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { t } from "../../i18n.js";
+import { ContentOpenRow, ContentPath, useContentHeading } from "../content-editor/ContentPath.jsx";
 import PbcIcon from "../pybotclass/PbcIcon.jsx";
 import { parseContentMediaRef, resolveContentMediaUrl } from "../content-editor/contentMedia.js";
 import { fetchAdminAcademicDetail, fetchAdminAcademicPage } from "../../platform/adminApi.js";
@@ -75,7 +76,7 @@ function Detail({ kind, id, mode = "creator" }) {
   }, [kind, id]);
 
   if (!result) return <p role="status">Cargando detalle…</p>;
-  if (result.error) return <p role="alert" className="pbc-alert pbc-alert--error">{result.error}</p>;
+  if (result.error) return <p role="alert" className="pbc-alert pbc-alert--error">{t("pcPathLoadError")}</p>;
   const data = result.row;
   const content = data.document_json ?? data.content?.document_json ?? data.content?.document;
   const blocks = Array.isArray(content) ? content : content?.blocks;
@@ -142,7 +143,7 @@ function StudentActivityPreview({ id }) {
   );
 }
 
-function AcademicRow({ section: querySection, row, orgById, mode, courseCatalog = false, catalogCards = false }) {
+function AcademicRow({ section: querySection, row, orgById, mode, courseCatalog = false, catalogCards = false, onBrowse }) {
   const section = querySection === "community" ? "contents" : querySection === "institutionCourses" ? "courses" : querySection;
   const [edited, setEdited] = useState(null);
   const [revision, setRevision] = useState(0);
@@ -163,6 +164,11 @@ function AcademicRow({ section: querySection, row, orgById, mode, courseCatalog 
   }[section] || [];
   const detail = { lessons: "lesson", items: "item", blocks: "block", activities: "activity" }[section];
 
+  const browse = onBrowse ? () => onBrowse({ section, row, title }) : null;
+  if (browse && !catalogCards) {
+    return <li><ContentOpenRow title={title} description={rowDescription} onOpen={browse} /></li>;
+  }
+
   if (courseCatalog || catalogCards) {
     const institution = row.org_id ? orgById?.get(row.org_id)?.name : null;
     return (
@@ -180,6 +186,13 @@ function AcademicRow({ section: querySection, row, orgById, mode, courseCatalog 
               {catalogCards && rowDescription ? <p className="pbc-course-card__meta">{rowDescription}</p> : null}
             </div>
           </div>
+          {browse ? (
+            <button type="button" className="pbc-btn pbc-btn--ghost pbc-content-path__back" onClick={browse}
+              aria-label={`${t("pcOpen")} ${title}`}>
+              {t("pcOpen")} <span aria-hidden="true">›</span>
+            </button>
+          ) : (
+            <>
           {mode === "creator" && academicEditSpec(section) ? (
             <Fold title="Editar original">
               <Suspense fallback={<p role="status">Abriendo edición…</p>}>
@@ -197,6 +210,8 @@ function AcademicRow({ section: querySection, row, orgById, mode, courseCatalog 
               />
             </Fold>
           ))}
+            </>
+          )}
         </div>
       </li>
     );
@@ -225,7 +240,7 @@ function AcademicRow({ section: querySection, row, orgById, mode, courseCatalog 
   );
 }
 
-function AcademicList({ section, parentId = null, orgById, mode, courseCatalog = false, catalogCards = false, authorId = null }) {
+function AcademicList({ section, parentId = null, orgById, mode, courseCatalog = false, catalogCards = false, authorId = null, onBrowse, overrides }) {
   const [rows, setRows] = useState([]);
   const [next, setNext] = useState(null);
   const [request, setRequest] = useState({ cursor: null });
@@ -257,13 +272,13 @@ function AcademicList({ section, parentId = null, orgById, mode, courseCatalog =
   return (
     <div>
       {rows.length ? (
-        <ul className={courseCatalog || catalogCards ? "pbc-course-grid pbc-course-catalog-grid" : undefined}>
-          {rows.map((r) => <AcademicRow key={r.id} section={section} row={r} orgById={orgById} mode={mode} courseCatalog={courseCatalog} catalogCards={catalogCards} />)}
+        <ul className={courseCatalog || catalogCards ? "pbc-course-grid pbc-course-catalog-grid" : onBrowse ? "pbc-content-level-list" : undefined}>
+          {rows.map((r) => <AcademicRow key={r.id} section={section} row={overrides?.[r.id] ? { ...r, ...overrides[r.id] } : r} orgById={orgById} mode={mode} courseCatalog={courseCatalog} catalogCards={catalogCards} onBrowse={onBrowse} />)}
         </ul>
       ) : null}
       {!rows.length && !loading && !error ? <p>No hay registros.</p> : null}
       {loading ? <p role="status">Cargando…</p> : null}
-      {error ? <p role="alert" className="pbc-alert pbc-alert--error">{error}</p> : null}
+      {error ? <p role="alert" className="pbc-alert pbc-alert--error">{t("pcPathLoadError")}</p> : null}
       {!loading && error ? (
         <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={() => load(request.cursor)}>Reintentar</button>
       ) : null}
@@ -271,6 +286,69 @@ function AcademicList({ section, parentId = null, orgById, mode, courseCatalog =
         <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={() => load(next)}>Cargar más</button>
       ) : null}
     </div>
+  );
+}
+
+function ResourceScreen({ item, mode, onBrowse, onChange, overrides }) {
+  const { row, section } = item;
+  const [revision, setRevision] = useState(0);
+  const childGroups = {
+    contents: [["units", t("pcPathUnits")]],
+    units: [["lessons", t("pcPathLessons")]],
+    lessons: [["items", t("pcPathMaterials")], ["blocks", labels.blocks]],
+  }[section] || [];
+  const detail = { lessons: "lesson", items: "item", blocks: "block" }[section];
+  return (
+    <>
+      {mode === "creator" && academicEditSpec(section) ? (
+        <Fold title="Editar original">
+          <Suspense fallback={<p role="status">{t("pcLoadingGeneric")}</p>}>
+            <CreatorEdit section={section} id={row.id} onSaved={(fields) => {
+              setRevision((n) => n + 1);
+              onChange(fields);
+            }} />
+          </Suspense>
+        </Fold>
+      ) : null}
+      {detail ? <Detail kind={detail} id={row.id} mode={mode} key={revision} /> : null}
+      {childGroups.map(([part, label]) => (
+        <section key={part} className="pbc-content-level-section" aria-label={label}>
+          <h3>{label}</h3>
+          <AcademicList section={part} parentId={row.id} mode={mode} onBrowse={onBrowse} overrides={overrides} />
+        </section>
+      ))}
+    </>
+  );
+}
+
+function ContentCatalogBrowser({ section, mode, title, authorId }) {
+  const [trail, setTrail] = useState([]);
+  const [overrides, setOverrides] = useState({});
+  const current = trail.at(-1);
+  const headingRef = useContentHeading(current?.row.id || "catalog");
+  const open = (entry) => setTrail((prev) => [...prev, entry]);
+  const back = () => setTrail((prev) => prev.slice(0, -1));
+  return (
+    <>
+      <div hidden={Boolean(current)}>
+        <h3 tabIndex={-1} ref={!current ? headingRef : null} className="pbc-visually-hidden">{title}</h3>
+        <AcademicList section={section} mode={mode} catalogCards authorId={authorId} onBrowse={open} overrides={overrides} />
+      </div>
+      {trail.map((item, index) => (
+        <div key={item.row.id} hidden={index !== trail.length - 1}>
+          <ContentPath title={item.title} parents={[title, ...trail.slice(0, index).map((entry) => entry.title)]}
+            onBack={back} backLabel={item.section === "lessons" ? t("pcPathBackUnit") : item.section === "units" ? t("pcPathBackUnits") : t("pcBack")}
+            headingRef={index === trail.length - 1 ? headingRef : null} />
+          <ResourceScreen item={item} mode={mode} onBrowse={open} overrides={overrides} onChange={(fields) => {
+            const changes = { title: fields.title, description: fields.description };
+            const patch = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
+            setOverrides((previous) => ({ ...previous, [item.row.id]: { ...previous[item.row.id], ...patch } }));
+            setTrail((prev) => prev.map((entry) => entry.row.id === item.row.id
+              ? { ...entry, title: fields.title || entry.title, row: { ...entry.row, ...patch } } : entry));
+          }} />
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -298,6 +376,9 @@ export default function SuperAdminAcademicReadPanel({ section, orgById, mode, on
         ))}
       </div>
       <p className="auth-card__muted">{ACADEMIC_PREVIEW_MODES[selected].description}</p>
+      {catalogTitle && (section === "contents" || section === "community") ? (
+        <ContentCatalogBrowser key={`${section}-${authorId || "all"}`} section={section} mode={selected} title={title} authorId={authorId} />
+      ) : (
       <AcademicList
         key={`${section}-${selected}-${authorId || "all"}`}
         section={section}
@@ -307,6 +388,7 @@ export default function SuperAdminAcademicReadPanel({ section, orgById, mode, on
         catalogCards={Boolean(catalogTitle)}
         authorId={authorId}
       />
+      )}
     </section>
   );
 }
