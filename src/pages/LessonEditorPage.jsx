@@ -322,6 +322,7 @@ export default function LessonEditorPage() {
 
   const unit = lesson?.content_units || editingItem?.content_lessons?.content_units;
   const unitPosition = Number.isFinite(unit?.position) ? unit.position + 1 : null;
+  const unitHref = `/dashboard/content/${contentId}${unit?.id ? `?unit=${encodeURIComponent(unit.id)}` : ""}`;
   const unitLabel = unit
     ? `${unitPosition ? t("pcUnitLabeled").replace("{n}", String(unitPosition)) : t("pcUnitFallback")} · ${unit.title || t("pcUntitled")}`
     : t("pcUnitFallback");
@@ -346,7 +347,7 @@ export default function LessonEditorPage() {
           <span aria-hidden> › </span>
           <Link to={`/dashboard/content/${contentId}`}>{content.title}</Link>
           <span aria-hidden> › </span>
-          <span>{unitLabel}</span>
+          {unit?.id ? <Link to={unitHref}>{unitLabel}</Link> : <span>{unitLabel}</span>}
           <span aria-hidden> › </span>
           <span>{displayTitle}</span>
         </nav>
@@ -383,8 +384,8 @@ export default function LessonEditorPage() {
               <p className="pbc-lesson-hero__subtitle">
                 {content.title} · {unitLabel}
               </p>
-              <Link to={`/dashboard/content/${contentId}`} className="pbc-lesson-hero__back">
-                {t("pcBackToContent")}
+              <Link to={unitHref} className="pbc-lesson-hero__back">
+                {t(unit?.id ? "pcPathBackUnit" : "pcBackToContent")}
               </Link>
             </div>
           </div>

@@ -214,22 +214,19 @@ test("SharedContentPage uses progressive viewer; no scroll-to-anchor TOC reader"
   assert.match(sharedSrc, /owner_id === user\.id/);
 });
 
-test("overview hierarchy CSS: unit container, delimited lesson rows, lighter titles, stable Abrir grid", () => {
-  const overviewBlock = viewerSrc.match(
-    /function OverviewMode[\s\S]*?function LessonMode/,
-  );
-  assert.ok(overviewBlock, "OverviewMode must exist");
-  assert.match(overviewBlock[0], /pbc-content-reader__unit/);
-  assert.match(overviewBlock[0], /pbc-content-reader__unit-title/);
-  assert.match(overviewBlock[0], /pbc-content-reader__unit-head/);
-  assert.match(overviewBlock[0], /pbc-content-reader__lesson-row/);
-  assert.match(overviewBlock[0], /pbc-content-reader__lesson-title/);
-  assert.match(overviewBlock[0], /pbc-btn--ghost pbc-content-reader__open-btn/);
-  assert.match(overviewBlock[0], /pcStartLesson/);
-  assert.match(overviewBlock[0], /pcOpen/);
-  assert.match(overviewBlock[0], /pbc-content-toc__badge/);
-  assert.match(overviewBlock[0], /pcUnitType_\$\{unit\.unitType\}/);
-  assert.match(overviewBlock[0], /LessonTypeBadge/);
+test("reader separates the unit index from a single unit's lesson list and provides a visible return", () => {
+  const overview = viewerSrc.slice(viewerSrc.indexOf("function OverviewMode"), viewerSrc.indexOf("function ReaderUnit"));
+  const unit = viewerSrc.slice(viewerSrc.indexOf("function ReaderUnit"), viewerSrc.indexOf("function LessonMode"));
+  const lesson = viewerSrc.slice(viewerSrc.indexOf("function LessonMode"), viewerSrc.indexOf("function ProgressiveMultiLessonReader"));
+  assert.match(overview, /model\.units\.map/);
+  assert.doesNotMatch(overview, /unit\.lessons\.map/);
+  assert.match(overview, /pcStartLesson/);
+  assert.match(overview, /pcUnitType_\$\{unit\.unitType\}/);
+  assert.match(unit, /unit\.lessons\.map/);
+  assert.match(unit, /LessonTypeBadge/);
+  assert.match(unit, /pcPathBackUnits/);
+  assert.match(lesson, /pcPathBackUnit/);
+  assert.match(lesson, /ref=\{headingRef\}/);
   // Existing badge vocabulary preserved (Capítulo / Lección) — no new badge labels.
   assert.equal(PYBOTCLASS_STRINGS.es.pcUnitType_chapter, "Capítulo");
   assert.equal(PYBOTCLASS_STRINGS.es.pcItemType_lesson, "Lección");
@@ -317,7 +314,7 @@ test("responsive contract: Design C on-demand index, no permanent local rail", (
   assert.match(sharedSrc, /pcMoreOptions/);
 });
 
-test("AC1 structure access: single primary control; overview return demoted into panel", () => {
+test("Reader preserves the outline shortcut and distinguishes return to unit from return to overview", () => {
   const lessonModeBlock = viewerSrc.match(
     /function LessonMode[\s\S]*?function ProgressiveMultiLessonReader/,
   );
@@ -333,7 +330,8 @@ test("AC1 structure access: single primary control; overview return demoted into
   assert.equal((headerBlock[0].match(/pbc-content-reader__nav-toggle/g) || []).length, 1);
   assert.doesNotMatch(headerBlock[0], /pbc-content-reader__back/);
   // Return-to-overview preserved inside the structure panel
-  assert.match(lessonModeBlock[0], /onBackToOverview=\{onBack\}/);
+  assert.match(lessonModeBlock[0], /onBackToOverview=\{onOverview\}/);
+  assert.match(headerBlock[0], /pcPathBackUnit/);
   assert.match(viewerSrc, /onBackToOverview/);
   assert.match(cssSrc, /\.pbc-shared-content__title-row/);
   assert.match(cssSrc, /\.pbc-content-reader__header-meta/);
@@ -342,6 +340,10 @@ test("AC1 structure access: single primary control; overview return demoted into
 test("reader i18n keys present in every supported language", () => {
   const keys = [
     "pcStartLesson",
+    "pcPathUnits",
+    "pcPathLessons",
+    "pcPathBackUnit",
+    "pcPathBackUnits",
     "pcPrevious",
     "pcViewStructure",
     "pcLessonPosition",
