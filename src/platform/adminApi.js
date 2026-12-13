@@ -350,7 +350,10 @@ const ADMIN_ACADEMIC_PAGE_SIZE = 50;
 const academicUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const academicLists = {
   courses: ["courses", "id,title,org_id,created_by", null, null, "created_by"],
-  contents: ["learning_contents", "id,title,description,visibility,status,owner_id", null, null, "owner_id"],
+  institutions: ["organizations", "id,name,slug,created_by", null, null, "created_by"],
+  institutionCourses: ["courses", "id,title,org_id,created_by", "org_id", null, "created_by"],
+  community: ["learning_contents", "id,title,description,visibility,status,owner_id,original_creator_id", null, null, "owner_id"],
+  contents: ["learning_contents", "id,title,description,visibility,status,owner_id,original_creator_id", null, null, "owner_id"],
   rubrics: ["rubric_templates", "id,name,description,scoring_mode,owner_id", null, null, "owner_id"],
   units: ["content_units", "id,title,description,position", "content_id", "position"],
   lessons: ["content_lessons", "id,title,description,position,parent_lesson_id,item_type", "unit_id", "position"],
@@ -371,7 +374,7 @@ const academicDetails = {
   activityPreview: ["activities", "id,title,description,starter_code,content_lesson_id,content_snapshot"],
 };
 
-export async function fetchAdminAcademicPage(section, { parentId = null, cursor = null } = {}, client = getSupabase()) {
+export async function fetchAdminAcademicPage(section, { parentId = null, cursor = null, authorId = null } = {}, client = getSupabase()) {
   const empty = (error) => ({ rows: [], nextCursor: null, error });
   if (!client) return empty("No hay conexión con la plataforma.");
   if (!Object.hasOwn(academicLists, section)) return empty("Sección desconocida.");
@@ -380,8 +383,19 @@ export async function fetchAdminAcademicPage(section, { parentId = null, cursor 
   if (cursor !== null && (!academicUuid.test(cursor?.id || "") || (order && !Number.isSafeInteger(cursor.order)))) {
     return empty("Página no válida.");
   }
+  if (authorId !== null && (!owner || parent || !academicUuid.test(authorId))) {
+    return empty("Autor no válido.");
+  }
   let query = client.from(table).select(columns);
   if (parent) query = query.eq(parent, parentId);
+  const hasProvenance = table === "learning_contents";
+  if (authorId !== null) {
+    query = hasProvenance
+      ? query.or(`original_creator_id.eq.${authorId},and(original_creator_id.is.null,owner_id.eq.${authorId})`)
+      : query.eq(owner, authorId);
+  }
+  // The Community catalog never includes private, course-only, or draft materials.
+  if (section === "community") query = query.eq("visibility", "community").eq("status", "published");
   if (order) query = query.order(order, { ascending: true });
   if (cursor) {
     query = order
@@ -393,7 +407,7 @@ export async function fetchAdminAcademicPage(section, { parentId = null, cursor 
   const rows = (data || []).slice(0, ADMIN_ACADEMIC_PAGE_SIZE);
   let owners = new Map();
   if (owner && rows.length) {
-    const ownerIds = [...new Set(rows.map((row) => row[owner]).filter(Boolean))];
+    const ownerIds = [...new Set(rows.flatMap((row) => hasProvenance ? [row[owner], row.original_creator_id] : [row[owner]]).filter(Boolean))];
     if (ownerIds.length) {
       const result = await client.from("profiles").select("id,display_name").in("id", ownerIds);
       if (result.error) return empty(result.error.message);
@@ -407,7 +421,7 @@ export async function fetchAdminAcademicPage(section, { parentId = null, cursor 
       return {
         ...row,
         owner_name: name || row[owner] || "Sin propietario",
-        ...(section === "courses" ? { author_name: name || null } : {}),
+        author_name: (hasProvenance && row.original_creator_id ? owners.get(row.original_creator_id)?.trim() : name) || null,
       };
     }) : rows,
     nextCursor: data?.length > ADMIN_ACADEMIC_PAGE_SIZE ? { id: last.id, order: order ? last[order] : null } : null,

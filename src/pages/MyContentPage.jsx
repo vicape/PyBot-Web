@@ -7,6 +7,7 @@ import EditContentModal from "../components/pybotclass/content/EditContentModal.
 import AssignLessonModal from "../components/content-editor/AssignLessonModal.jsx";
 import ShareContentModal from "../components/content-editor/ShareContentModal.jsx";
 import PyBotClassLayout from "../components/pybotclass/layout/PyBotClassLayout.jsx";
+import AdminMenuCatalog from "../components/admin/AdminMenuCatalog.jsx";
 import MyContentEmptyIllustration from "../components/pybotclass/illustrations/MyContentEmptyIllustration.jsx";
 import { CompactContentIcon } from "../components/pybotclass/illustrations/ActionIcons.jsx";
 import { UxIcon } from "../components/pybotclass/illustrations/UxIcons.jsx";
@@ -172,6 +173,7 @@ export default function MyContentPage() {
             )}
           </div>
         </header>
+        <AdminMenuCatalog isSuperAdmin={!assignToCourse && superAdmin} section="contents">
 
         {assignToCourse ? (
           <div className="pbc-assign-intent" role="status">
@@ -217,6 +219,7 @@ export default function MyContentPage() {
             ))}
           </div>
         )}
+        </AdminMenuCatalog>
       </div>
 
       <CreateContentModal

@@ -37,7 +37,7 @@ function Paging({ state }) {
   return state.next!==null ? <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={state.more}>Cargar más</button> : null;
 }
 
-function AccountPicker({ query, choose }) {
+export function AccountPicker({ query, choose }) {
   const load=useMemo(()=>after=>fetchPreviewUsers({query,after}),[query]);
   const state=usePreviewPages(load,null);
   return (

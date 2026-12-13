@@ -94,3 +94,29 @@ test("catalog resolves the recorded course creator's display name and no identif
   assert.deepEqual(result.rows.map((r) => r.author_name), ["Ana Pérez", null, null]);
   assert.deepEqual(calls, ["courses", "id,title,org_id,created_by", "profiles", "id,display_name"]);
 });
+
+test("menu catalogs scope authors, institution course IDs and Community publications before pagination", async () => {
+  const { fetchAdminAcademicPage } = await import("../src/platform/adminApi.js");
+  const id = "e3000000-0000-4000-8000-000000000001";
+  const calls = [];
+  const client = {
+    from(table) { calls.push(["table", table]); return this; },
+    select() { return this; },
+    or(value) { calls.push(["or", value]); return this; },
+    eq(...args) { calls.push(["eq", ...args]); return this; },
+    order() { return this; },
+    limit(size) { calls.push(["limit", size]); return { data: [] }; },
+  };
+  await fetchAdminAcademicPage("community", { authorId: id }, client);
+  assert.deepEqual(calls.splice(0), [
+    ["table", "learning_contents"],
+    ["or", `original_creator_id.eq.${id},and(original_creator_id.is.null,owner_id.eq.${id})`],
+    ["eq", "visibility", "community"], ["eq", "status", "published"], ["limit", 51],
+  ]);
+  await fetchAdminAcademicPage("institutionCourses", { parentId: id }, client);
+  assert.deepEqual(calls.splice(0), [["table", "courses"], ["eq", "org_id", id], ["limit", 51]]);
+  await fetchAdminAcademicPage("institutions", { authorId: id }, client);
+  assert.deepEqual(calls.splice(0), [["table", "organizations"], ["eq", "created_by", id], ["limit", 51]]);
+  assert.equal((await fetchAdminAcademicPage("rubrics", { authorId: "invalid" }, client)).error, "Autor no válido.");
+  assert.deepEqual(calls, []);
+});

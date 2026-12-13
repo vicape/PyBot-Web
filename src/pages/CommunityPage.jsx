@@ -5,6 +5,7 @@ import { IconAssign, IconCommunityEmpty, IconCopy, IconOpen, CompactContentIcon 
 import { UxIcon } from "../components/pybotclass/illustrations/UxIcons.jsx";
 import PbcIcon from "../components/pybotclass/PbcIcon.jsx";
 import PyBotClassLayout from "../components/pybotclass/layout/PyBotClassLayout.jsx";
+import AdminMenuCatalog from "../components/admin/AdminMenuCatalog.jsx";
 import { t } from "../i18n.js";
 import { copyLearningContent } from "../platform/contentApi.js";
 import { listTeacherCoursesForAssign } from "../platform/contentAssignApi.js";
@@ -124,6 +125,7 @@ export default function CommunityPage() {
           </div>
         </div>
       </header>
+        <AdminMenuCatalog isSuperAdmin={superAdmin} section="community">
 
       <form
         className="pbc-community-search"
@@ -234,6 +236,7 @@ export default function CommunityPage() {
         </div>
       )}
 
+        </AdminMenuCatalog>
       <AssignLessonModal
         open={!!assigning}
         onClose={() => setAssigning(null)}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import PyBotClassLayout from "../components/pybotclass/layout/PyBotClassLayout.jsx";
+import AdminMenuCatalog from "../components/admin/AdminMenuCatalog.jsx";
 import {
   RubricTemplateAuthoringForm,
   defaultRubricEditorState,
@@ -446,6 +447,7 @@ export default function MyRubricsPage() {
             ) : null}
           </div>
         </header>
+        <AdminMenuCatalog isSuperAdmin={!editorOpen && superAdmin} section="rubrics">
 
         {editorOpen ? (
           <section className="pbc-rubric-library-editor" aria-labelledby="rubric-editor-title">
@@ -601,6 +603,7 @@ export default function MyRubricsPage() {
             })}
           </ul>
         )}
+        </AdminMenuCatalog>
       </div>
 
       {applyOpen && applyTemplate ? (

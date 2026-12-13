@@ -1,6 +1,7 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import PyBotClassLayout from "../components/pybotclass/layout/PyBotClassLayout.jsx";
+import AdminMenuCatalog from "../components/admin/AdminMenuCatalog.jsx";
 import { getGoogleProfile } from "../authSession.js";
 import { clearClassroomTokenCache } from "../platform/classroomToken.js";
 import { signOutGoogleClient } from "../authGoogle.js";
@@ -94,7 +95,7 @@ export default function DashboardPage() {
   );
   const { showCoursesTab, showClassroomTab, hasStaffAccess } = nav;
   // Presentation-only: teacher preference can open Institutions onboarding without staff auth
-  const showInstitutionsEntry = canShowInstitutionsEntry({
+  const showInstitutionsEntry = superAdmin || canShowInstitutionsEntry({
     hasStaffAccess,
     preferredRole,
   });
@@ -457,6 +458,7 @@ export default function DashboardPage() {
           {activeTab === "schools" && showInstitutionsEntry ? (
             <section className="pbc-panel-card">
               <h2 className="pbc-section-head__title">Instituciones</h2>
+              <AdminMenuCatalog isSuperAdmin={superAdmin} section="institutions">
               <p className="auth-card__muted" style={{ marginTop: 0 }}>
                 {institutionsLead(orgs, staffOrgs)}
               </p>
@@ -544,6 +546,7 @@ export default function DashboardPage() {
                   </button>
                 </div>
               </form>
+              </AdminMenuCatalog>
             </section>
           ) : null}
         </div>

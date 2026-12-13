@@ -21,6 +21,7 @@ import PbcIcon from "../PbcIcon.jsx";
 import { UxIcon } from "../illustrations/UxIcons.jsx";
 import RoleBadges from "./RoleBadges.jsx";
 import StudentHomeOverview from "./StudentHomeOverview.jsx";
+import { AdminMenuShortcuts } from "../../admin/AdminMenuCatalog.jsx";
 
 const SuperAdminCourseCatalog = lazy(() => import("../../admin/SuperAdminAcademicReadPanel.jsx"));
 const AdminUserCourses = lazy(() => import("../../admin/AdminUserCoursesPanel.jsx"));
@@ -692,6 +693,7 @@ export default function PyBotClassHome({
     return (
       <div className="pbc-home pbc-home--student">
         <div className="pbc-home__main">
+          {isSuperAdmin ? <AdminMenuShortcuts /> : null}
           <StudentHomeOverview
             firstName={firstName}
             studentCourseCount={studentCourses.length}
@@ -745,6 +747,7 @@ export default function PyBotClassHome({
   return (
     <div className="pbc-home">
       <div className="pbc-home__main">
+        {isSuperAdmin ? <AdminMenuShortcuts /> : null}
         <header className="pbc-hero-block">
           <div className="pbc-hero-block__identity">
             <span aria-hidden>

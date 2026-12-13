@@ -12,6 +12,7 @@ const CreatorEdit = lazy(() => import("./AdminAcademicEditForm.jsx"));
 const SnapshotViewer = lazy(() => import("../content-editor/AssignedContentSnapshotViewer.jsx"));
 const AssignedLessonViewer = lazy(() => import("../content-editor/AssignedLessonViewer.jsx"));
 const labels = {
+  institutions: "Instituciones", institutionCourses: "Cursos de la institución", community: "Comunidad",
   courses: "Cursos", contents: "Contenidos", rubrics: "Rúbricas", units: "Unidades",
   lessons: "Lecciones e ítems de unidad", items: "Ítems y materiales", blocks: "Bloques de la lección",
   activities: "Actividades", activityRubrics: "Rúbrica de la actividad", activityCriteria: "Criterios",
@@ -141,10 +142,11 @@ function StudentActivityPreview({ id }) {
   );
 }
 
-function AcademicRow({ section, row, orgById, mode, courseCatalog = false }) {
+function AcademicRow({ section: querySection, row, orgById, mode, courseCatalog = false, catalogCards = false }) {
+  const section = querySection === "community" ? "contents" : querySection === "institutionCourses" ? "courses" : querySection;
   const [edited, setEdited] = useState(null);
   const [revision, setRevision] = useState(0);
-  const title = edited?.title || row.title || row.name || (section === "activityRubrics" ? "Rúbrica" : "Sin título");
+  const title = edited?.title || edited?.name || row.title || row.name || (section === "activityRubrics" ? "Rúbrica" : "Sin título");
   const rowDescription = edited && Object.hasOwn(edited,"description") ? edited.description : row.description || row.descriptor;
   const meta = [
     mode === "creator" && row.owner_name && `Propietario: ${row.owner_name}`,
@@ -155,30 +157,46 @@ function AcademicRow({ section, row, orgById, mode, courseCatalog = false }) {
     row.points != null ? `${row.points} puntos` : row.max_points != null ? `Máximo: ${row.max_points}` : null,
   ].filter(Boolean).join(" · ");
   const nested = {
-    courses: ["activities"], contents: ["units"], units: ["lessons"], lessons: ["items", "blocks"],
+    institutions: ["institutionCourses"], courses: ["activities"], contents: ["units"], units: ["lessons"], lessons: ["items", "blocks"],
     activities: ["activityRubrics"], activityRubrics: ["activityCriteria"],
     activityCriteria: ["activityLevels"], rubrics: ["templateCriteria"], templateCriteria: ["templateLevels"],
   }[section] || [];
   const detail = { lessons: "lesson", items: "item", blocks: "block", activities: "activity" }[section];
 
-  if (courseCatalog) {
+  if (courseCatalog || catalogCards) {
     const institution = row.org_id ? orgById?.get(row.org_id)?.name : null;
     return (
       <li className="pbc-course-card pbc-course-card--catalog">
         <div className="pbc-course-card__body">
           <div className="pbc-course-card__lead">
-            <span className="pbc-course-card__icon" aria-hidden><PbcIcon name="course" size={20} /></span>
+            <span className="pbc-course-card__icon" aria-hidden><PbcIcon name={{ institutions: "institution", contents: "content", rubrics: "rubrics" }[section] || "course"} size={20} /></span>
             <div className="pbc-course-card__identity">
               <h3 className="pbc-course-card__title">{title}</h3>
               <p className="pbc-course-card__meta">
-                {t("pcCourseAuthor")}: <strong>{row.author_name || t("pcCourseAuthorUnavailable")}</strong>
+                {t(section === "institutions" ? "pcCatalogCreatedBy" : "pcCourseAuthor")}: <strong>{row.author_name || t("pcCourseAuthorUnavailable")}</strong>
               </p>
               {institution ? <p className="pbc-course-card__meta">{institution}</p> : null}
+              {catalogCards && section === "contents" ? <p className="pbc-course-card__meta">{getAcademicVisibility(row)}</p> : null}
+              {catalogCards && rowDescription ? <p className="pbc-course-card__meta">{rowDescription}</p> : null}
             </div>
           </div>
-          <Fold title={t("pcOpenCourse")}>
-            <AcademicList section="activities" parentId={row.id} mode={mode} />
-          </Fold>
+          {mode === "creator" && academicEditSpec(section) ? (
+            <Fold title="Editar original">
+              <Suspense fallback={<p role="status">Abriendo edición…</p>}>
+                <CreatorEdit section={section} id={row.id} onSaved={setEdited} />
+              </Suspense>
+            </Fold>
+          ) : null}
+          {nested.map((part) => (
+            <Fold key={part} title={section === "courses" ? t("pcOpenCourse") : labels[part]}>
+              <AcademicList
+                section={part}
+                parentId={row.id}
+                mode={mode}
+                catalogCards={part === "institutionCourses"}
+              />
+            </Fold>
+          ))}
         </div>
       </li>
     );
@@ -207,7 +225,7 @@ function AcademicRow({ section, row, orgById, mode, courseCatalog = false }) {
   );
 }
 
-function AcademicList({ section, parentId = null, orgById, mode, courseCatalog = false }) {
+function AcademicList({ section, parentId = null, orgById, mode, courseCatalog = false, catalogCards = false, authorId = null }) {
   const [rows, setRows] = useState([]);
   const [next, setNext] = useState(null);
   const [request, setRequest] = useState({ cursor: null });
@@ -215,7 +233,7 @@ function AcademicList({ section, parentId = null, orgById, mode, courseCatalog =
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let live = true;
-    fetchAdminAcademicPage(section, { parentId, cursor: request.cursor }).then(
+    fetchAdminAcademicPage(section, { parentId, cursor: request.cursor, authorId }).then(
       (result) => {
         if (!live) return;
         setLoading(false);
@@ -230,7 +248,7 @@ function AcademicList({ section, parentId = null, orgById, mode, courseCatalog =
       },
     );
     return () => { live = false; };
-  }, [section, parentId, request]);
+  }, [section, parentId, request, authorId]);
   const load = (cursor) => {
     setError(null);
     setLoading(true);
@@ -239,8 +257,8 @@ function AcademicList({ section, parentId = null, orgById, mode, courseCatalog =
   return (
     <div>
       {rows.length ? (
-        <ul className={courseCatalog ? "pbc-course-grid pbc-course-catalog-grid" : undefined}>
-          {rows.map((r) => <AcademicRow key={r.id} section={section} row={r} orgById={orgById} mode={mode} courseCatalog={courseCatalog} />)}
+        <ul className={courseCatalog || catalogCards ? "pbc-course-grid pbc-course-catalog-grid" : undefined}>
+          {rows.map((r) => <AcademicRow key={r.id} section={section} row={r} orgById={orgById} mode={mode} courseCatalog={courseCatalog} catalogCards={catalogCards} />)}
         </ul>
       ) : null}
       {!rows.length && !loading && !error ? <p>No hay registros.</p> : null}
@@ -256,12 +274,13 @@ function AcademicList({ section, parentId = null, orgById, mode, courseCatalog =
   );
 }
 
-export default function SuperAdminAcademicReadPanel({ section, orgById, mode, onMode, courseCatalog = false }) {
+export default function SuperAdminAcademicReadPanel({ section, orgById, mode, onMode, courseCatalog = false, catalogTitle = null, authorId = null }) {
   const selected = academicPreviewMode(mode);
+  const title = catalogTitle || (courseCatalog ? t("pcAllCoursesCatalog") : null);
   return (
-    <section className={courseCatalog ? "pbc-courses-section" : undefined} aria-label={courseCatalog ? t("pcAllCoursesCatalog") : `Consulta: ${labels[section]}`}>
-      {courseCatalog ? (
-        <h2 className="pbc-section-head__title">{t("pcAllCoursesCatalog")}</h2>
+    <section className={title ? "pbc-courses-section" : undefined} aria-label={title || `Consulta: ${labels[section]}`}>
+      {title ? (
+        <h2 className="pbc-section-head__title">{title}</h2>
       ) : (
         <h2>{labels[section]} · {selected === "creator" ? "Edición supervisada" : "Solo lectura"}</h2>
       )}
@@ -279,7 +298,15 @@ export default function SuperAdminAcademicReadPanel({ section, orgById, mode, on
         ))}
       </div>
       <p className="auth-card__muted">{ACADEMIC_PREVIEW_MODES[selected].description}</p>
-      <AcademicList key={`${section}-${selected}`} section={section} orgById={orgById} mode={selected} courseCatalog={courseCatalog} />
+      <AcademicList
+        key={`${section}-${selected}-${authorId || "all"}`}
+        section={section}
+        orgById={orgById}
+        mode={selected}
+        courseCatalog={courseCatalog}
+        catalogCards={Boolean(catalogTitle)}
+        authorId={authorId}
+      />
     </section>
   );
 }

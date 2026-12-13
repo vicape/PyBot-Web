@@ -41,7 +41,7 @@ export default function PyBotClassLayout({
   // Authorization probe only — preferredRole must never unlock Classroom / mutations
   const showTeacherTools = canUseTeacherCapabilities(hasStaffAccess);
   // Institutions = optional context for every authenticated person (membership ≠ administration)
-  const showInstitutions = canShowInstitutionsEntry({
+  const showInstitutions = showAdmin === true || canShowInstitutionsEntry({
     hasStaffAccess: showTeacherTools,
     preferredRole,
   });
