@@ -1,5 +1,5 @@
 import { t } from "../../../i18n.js";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { countryNameByCode } from "../../../data/countries.js";
 import {
@@ -21,6 +21,9 @@ import PbcIcon from "../PbcIcon.jsx";
 import { UxIcon } from "../illustrations/UxIcons.jsx";
 import RoleBadges from "./RoleBadges.jsx";
 import StudentHomeOverview from "./StudentHomeOverview.jsx";
+
+const SuperAdminCourseCatalog = lazy(() => import("../../admin/SuperAdminAcademicReadPanel.jsx"));
+const AdminUserCourses = lazy(() => import("../../admin/AdminUserCoursesPanel.jsx"));
 
 const ROLE_BADGE = {
   teacher: { label: t("pcTeacher"), variant: "purple" },
@@ -392,8 +395,11 @@ export default function PyBotClassHome({
   onCreateCourse,
   onJoinCourse,
   classesView = "home",
+  catalog = "mine",
+  onSelectCatalog,
 }) {
   const [roleFilter, setRoleFilter] = useState("all");
+  const [academicMode, setAcademicMode] = useState("student");
   const [orgFilter, setOrgFilter] = useState("");
   const [classroomLinked, setClassroomLinked] = useState(null);
   const location = useLocation();
@@ -455,6 +461,11 @@ export default function PyBotClassHome({
         country_code: o.country_code,
       })),
     [orgs],
+  );
+
+  const orgById = useMemo(
+    () => new Map(orgMemberships.map((org) => [org.id, org])),
+    [orgMemberships],
   );
 
   const badges = useMemo(
@@ -585,57 +596,92 @@ export default function PyBotClassHome({
             </div>
           </header>
 
-          <section id="mis-cursos" className="pbc-courses-section" aria-labelledby="courses-heading">
+          {isSuperAdmin ? (
             <div className="pbc-courses-toolbar">
-              <h2 id="courses-heading" className="pbc-section-head__title">
-                {t("pcMyCourses")}
-              </h2>
-              <div className="pbc-courses-toolbar__controls">
-                <div className="pbc-filter-tabs" role="tablist" aria-label={t("pcFilterByRole")}>
-                  {[
-                    { id: "all", label: t("pcAll") },
-                    { id: "teacher", label: t("pcTeacher") },
-                    { id: "student", label: t("pcStudent") },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={roleFilter === tab.id}
-                      className={`pbc-filter-tab${roleFilter === tab.id ? " pbc-filter-tab--active" : ""}`}
-                      onClick={() => setRoleFilter(tab.id)}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-                {orgMemberships.length > 1 ? (
-                  <select
-                    className="pbc-select pbc-courses-toolbar__org"
-                    value={orgFilter}
-                    onChange={(e) => setOrgFilter(e.target.value)}
-                    aria-label={t("pcFilterInstitution")}
-                  >
-                    <option value="">{t("pcAllInstitutions")}</option>
-                    {orgMemberships.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
+              <div className="pbc-filter-tabs" role="group" aria-label={t("pcCourseCatalogView")}>
+                {[
+                  ["all", t("pcAllCoursesCatalog")],
+                  ["mine", t("pcMyCourses")],
+                  ["people", t("pcCoursesByAccount")],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={catalog === id}
+                    className={`pbc-filter-tab${catalog === id ? " pbc-filter-tab--active" : ""}`}
+                    onClick={() => onSelectCatalog(id)}
+                  >{label}</button>
+                ))}
               </div>
             </div>
+          ) : null}
+          {isSuperAdmin && catalog === "all" ? (
+            <Suspense fallback={<p role="status">{t("pcLoading")}</p>}>
+              <SuperAdminCourseCatalog
+                section="courses"
+                orgById={orgById}
+                mode={academicMode}
+                onMode={setAcademicMode}
+                courseCatalog
+              />
+            </Suspense>
+          ) : isSuperAdmin && catalog === "people" ? (
+            <Suspense fallback={<p role="status">{t("pcLoading")}</p>}>
+              <AdminUserCourses />
+            </Suspense>
+          ) : (
+            <section id="mis-cursos" className="pbc-courses-section" aria-labelledby="courses-heading">
+              <div className="pbc-courses-toolbar">
+                <h2 id="courses-heading" className="pbc-section-head__title">
+                  {t("pcMyCourses")}
+                </h2>
+                <div className="pbc-courses-toolbar__controls">
+                  <div className="pbc-filter-tabs" role="tablist" aria-label={t("pcFilterByRole")}>
+                    {[
+                      { id: "all", label: t("pcAll") },
+                      { id: "teacher", label: t("pcTeacher") },
+                      { id: "student", label: t("pcStudent") },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={roleFilter === tab.id}
+                        className={`pbc-filter-tab${roleFilter === tab.id ? " pbc-filter-tab--active" : ""}`}
+                        onClick={() => setRoleFilter(tab.id)}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                  {orgMemberships.length > 1 ? (
+                    <select
+                      className="pbc-select pbc-courses-toolbar__org"
+                      value={orgFilter}
+                      onChange={(e) => setOrgFilter(e.target.value)}
+                      aria-label={t("pcFilterInstitution")}
+                    >
+                      <option value="">{t("pcAllInstitutions")}</option>
+                      {orgMemberships.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                </div>
+              </div>
 
-            <CourseCards
-              filtered={filtered}
-              canTeach={canCreateCourse}
-              wantsTeacher={wantsTeacher}
-              onCreateCourse={onCreateCourse}
-              onJoinCourse={onJoinCourse}
-              variant="courses"
-            />
-          </section>
+              <CourseCards
+                filtered={filtered}
+                canTeach={canCreateCourse}
+                wantsTeacher={wantsTeacher}
+                onCreateCourse={onCreateCourse}
+                onJoinCourse={onJoinCourse}
+                variant="courses"
+              />
+            </section>
+          )}
         </div>
       </div>
     );

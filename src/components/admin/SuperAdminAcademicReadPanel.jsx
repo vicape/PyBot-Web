@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { t } from "../../i18n.js";
+import PbcIcon from "../pybotclass/PbcIcon.jsx";
 import { parseContentMediaRef, resolveContentMediaUrl } from "../content-editor/contentMedia.js";
 import { fetchAdminAcademicDetail, fetchAdminAcademicPage } from "../../platform/adminApi.js";
 
@@ -139,7 +141,7 @@ function StudentActivityPreview({ id }) {
   );
 }
 
-function AcademicRow({ section, row, orgById, mode }) {
+function AcademicRow({ section, row, orgById, mode, courseCatalog = false }) {
   const [edited, setEdited] = useState(null);
   const [revision, setRevision] = useState(0);
   const title = edited?.title || row.title || row.name || (section === "activityRubrics" ? "Rúbrica" : "Sin título");
@@ -159,6 +161,28 @@ function AcademicRow({ section, row, orgById, mode }) {
   }[section] || [];
   const detail = { lessons: "lesson", items: "item", blocks: "block", activities: "activity" }[section];
 
+  if (courseCatalog) {
+    const institution = row.org_id ? orgById?.get(row.org_id)?.name : null;
+    return (
+      <li className="pbc-course-card pbc-course-card--catalog">
+        <div className="pbc-course-card__body">
+          <div className="pbc-course-card__lead">
+            <span className="pbc-course-card__icon" aria-hidden><PbcIcon name="course" size={20} /></span>
+            <div className="pbc-course-card__identity">
+              <h3 className="pbc-course-card__title">{title}</h3>
+              <p className="pbc-course-card__meta">
+                {t("pcCourseAuthor")}: <strong>{row.author_name || t("pcCourseAuthorUnavailable")}</strong>
+              </p>
+              {institution ? <p className="pbc-course-card__meta">{institution}</p> : null}
+            </div>
+          </div>
+          <Fold title={t("pcOpenCourse")}>
+            <AcademicList section="activities" parentId={row.id} mode={mode} />
+          </Fold>
+        </div>
+      </li>
+    );
+  }
   return (
     <li style={{ marginBlock: "0.5rem" }}>
       <strong>{title}</strong>
@@ -183,7 +207,7 @@ function AcademicRow({ section, row, orgById, mode }) {
   );
 }
 
-function AcademicList({ section, parentId = null, orgById, mode }) {
+function AcademicList({ section, parentId = null, orgById, mode, courseCatalog = false }) {
   const [rows, setRows] = useState([]);
   const [next, setNext] = useState(null);
   const [request, setRequest] = useState({ cursor: null });
@@ -214,7 +238,11 @@ function AcademicList({ section, parentId = null, orgById, mode }) {
   };
   return (
     <div>
-      {rows.length ? <ul>{rows.map((r) => <AcademicRow key={r.id} section={section} row={r} orgById={orgById} mode={mode} />)}</ul> : null}
+      {rows.length ? (
+        <ul className={courseCatalog ? "pbc-course-grid pbc-course-catalog-grid" : undefined}>
+          {rows.map((r) => <AcademicRow key={r.id} section={section} row={r} orgById={orgById} mode={mode} courseCatalog={courseCatalog} />)}
+        </ul>
+      ) : null}
       {!rows.length && !loading && !error ? <p>No hay registros.</p> : null}
       {loading ? <p role="status">Cargando…</p> : null}
       {error ? <p role="alert" className="pbc-alert pbc-alert--error">{error}</p> : null}
@@ -228,11 +256,15 @@ function AcademicList({ section, parentId = null, orgById, mode }) {
   );
 }
 
-export default function SuperAdminAcademicReadPanel({ section, orgById, mode, onMode }) {
+export default function SuperAdminAcademicReadPanel({ section, orgById, mode, onMode, courseCatalog = false }) {
   const selected = academicPreviewMode(mode);
   return (
-    <section aria-label={`Consulta: ${labels[section]}`}>
-      <h2>{labels[section]} · {selected === "creator" ? "Edición supervisada" : "Solo lectura"}</h2>
+    <section className={courseCatalog ? "pbc-courses-section" : undefined} aria-label={courseCatalog ? t("pcAllCoursesCatalog") : `Consulta: ${labels[section]}`}>
+      {courseCatalog ? (
+        <h2 className="pbc-section-head__title">{t("pcAllCoursesCatalog")}</h2>
+      ) : (
+        <h2>{labels[section]} · {selected === "creator" ? "Edición supervisada" : "Solo lectura"}</h2>
+      )}
       <div className="pbc-filter-tabs" role="group" aria-label="Ver como">
         {Object.entries(ACADEMIC_PREVIEW_MODES).map(([id, view]) => (
           <button
@@ -247,7 +279,7 @@ export default function SuperAdminAcademicReadPanel({ section, orgById, mode, on
         ))}
       </div>
       <p className="auth-card__muted">{ACADEMIC_PREVIEW_MODES[selected].description}</p>
-      <AcademicList key={`${section}-${selected}`} section={section} orgById={orgById} mode={selected} />
+      <AcademicList key={`${section}-${selected}`} section={section} orgById={orgById} mode={selected} courseCatalog={courseCatalog} />
     </section>
   );
 }

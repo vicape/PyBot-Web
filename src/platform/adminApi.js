@@ -402,7 +402,14 @@ export async function fetchAdminAcademicPage(section, { parentId = null, cursor 
   }
   const last = rows.at(-1);
   return {
-    rows: owner ? rows.map((row) => ({ ...row, owner_name: owners.get(row[owner]) || row[owner] || "Sin propietario" })) : rows,
+    rows: owner ? rows.map((row) => {
+      const name = owners.get(row[owner])?.trim();
+      return {
+        ...row,
+        owner_name: name || row[owner] || "Sin propietario",
+        ...(section === "courses" ? { author_name: name || null } : {}),
+      };
+    }) : rows,
     nextCursor: data?.length > ADMIN_ACADEMIC_PAGE_SIZE ? { id: last.id, order: order ? last[order] : null } : null,
     error: null,
   };

@@ -52,3 +52,45 @@ test("student preview disables submissions, progress and engagement by using the
   assert.match(student, /<SnapshotViewer[^>]*interactive=\{false\}/);
   assert.doesNotMatch(student, /on(?:Submit|Complete|Start)Item|engagement=|progressByItemId=/);
 });
+
+test("catalog scopes default to all only for an actual SuperAdmin and preserve Mis cursos links", async () => {
+  const { resolveCourseCatalog } = await import("../src/platform/uxIaHelpers.js");
+  for (const role of [false, "superadmin", null, 1]) {
+    for (const catalog of ["all", "people", "mine", null]) {
+      assert.equal(resolveCourseCatalog(role, catalog, ""), "mine");
+    }
+  }
+  assert.equal(resolveCourseCatalog(true, null, ""), "all");
+  assert.equal(resolveCourseCatalog(true, null, "#mis-cursos"), "mine");
+  assert.equal(resolveCourseCatalog(true, "people", ""), "people");
+  assert.equal(resolveCourseCatalog(true, "mine", ""), "mine");
+});
+
+test("catalog resolves the recorded course creator's display name and no identifier fallback for the card", async () => {
+  const { fetchAdminAcademicPage } = await import("../src/platform/adminApi.js");
+  const creator = "e3000000-0000-4000-8000-000000000001";
+  const missing = "e3000000-0000-4000-8000-000000000002";
+  const calls = [];
+  const mock = {
+    from(table) { calls.push(table); return this; },
+    select(fields) { calls.push(fields); return this; },
+    order() { return this; },
+    limit(size) {
+      assert.equal(size, 51);
+      return { data: [
+        { id: "a", title: "Course A", created_by: creator },
+        { id: "b", title: "Course B", created_by: missing },
+        { id: "c", title: "Imported Course", created_by: null },
+      ] };
+    },
+    in(field, ids) {
+      assert.equal(field, "id");
+      assert.deepEqual(ids, [creator, missing]);
+      return { data: [{ id: creator, display_name: " Ana Pérez " }] };
+    },
+  };
+  const result = await fetchAdminAcademicPage("courses", {}, mock);
+  assert.equal(result.error, null);
+  assert.deepEqual(result.rows.map((r) => r.author_name), ["Ana Pérez", null, null]);
+  assert.deepEqual(calls, ["courses", "id,title,org_id,created_by", "profiles", "id,display_name"]);
+});

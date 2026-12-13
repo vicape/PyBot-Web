@@ -156,3 +156,10 @@ export function mapClassroomSyncUserError(err) {
 export function shouldAutoCreateInviteOnNavigate() {
   return false;
 }
+
+/** Global course views require the actual platform role, not a course or institution role. */
+export function resolveCourseCatalog(isSuperAdmin, catalog, hash) {
+  if (isSuperAdmin !== true) return "mine";
+  if (catalog === "mine" || catalog === "all" || catalog === "people") return catalog;
+  return hash === "#mis-cursos" ? "mine" : "all";
+}

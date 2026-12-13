@@ -21,7 +21,7 @@ import {
 import { fetchProfile } from "../platform/profileApi.js";
 import { clearClassroomTokenCache } from "../platform/classroomToken.js";
 import { isStaffRole } from "../orgRole.js";
-import { resolveClassesView } from "../platform/uxIaHelpers.js";
+import { resolveClassesView, resolveCourseCatalog } from "../platform/uxIaHelpers.js";
 
 function PyBotClassLoading() {
   return (
@@ -79,6 +79,14 @@ export default function PyBotClassPage() {
     view: searchParams.get("view"),
     hash: location.hash,
   });
+
+  const catalog = resolveCourseCatalog(superAdmin, searchParams.get("catalog"), location.hash);
+  const selectCatalog = (value) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("view", "courses");
+    next.set("catalog", value);
+    setSearchParams(next, { preventScrollReset: true });
+  };
 
   // Preserve #mis-cursos by mapping to ?view=courses (non-destructive deep-link compat).
   useEffect(() => {
@@ -230,11 +238,13 @@ export default function PyBotClassPage() {
         onCreateCourse={() => setShowCreate(true)}
         onJoinCourse={() => setShowJoin(true)}
         classesView={classesView}
+        catalog={catalog}
+        onSelectCatalog={selectCatalog}
       />
     );
   }
 
-  const hideSearch = panel === "account" || panel === "classroom" || classesView !== "courses";
+  const hideSearch = panel === "account" || panel === "classroom" || classesView !== "courses" || catalog !== "mine";
 
   return (
     <PyBotClassLayout

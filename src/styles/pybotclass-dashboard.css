@@ -7285,3 +7285,21 @@
   flex: 0 1 auto;
   align-self: center;
 }
+
+/* Global SuperAdmin catalog uses the same course cards without personal metrics. */
+.pbc-course-catalog-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pbc-course-card--catalog {
+  min-height: 0;
+}
+.pbc-course-card--catalog .pbc-course-card__meta {
+  overflow-wrap: anywhere;
+}
+.pbc-course-card--catalog summary {
+  cursor: pointer;
+  color: var(--pbc-primary, #2563eb);
+  font-weight: 650;
+}
