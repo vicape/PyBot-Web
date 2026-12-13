@@ -11,6 +11,7 @@ import {
   fmtDate,
   useCrudMessage,
 } from "../components/admin/adminUi.jsx";
+import SuperAdminAcademicReadPanel from "../components/admin/SuperAdminAcademicReadPanel.jsx";
 import PyBotClassLayout from "../components/pybotclass/layout/PyBotClassLayout.jsx";
 import {
   createAdminActivity,
@@ -61,6 +62,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
   const [activeTab, setActiveTab] = useState("visits");
+  const [academicRefresh, setAcademicRefresh] = useState(0);
   const [userId, setUserId] = useState(null);
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
@@ -165,7 +167,9 @@ export default function AdminPage() {
     { id: "visits", label: `Visitas (${sessions.length})` },
     { id: "users", label: `Usuarios (${profiles.length})` },
     { id: "orgs", label: `Instituciones (${orgs.length})` },
-    { id: "courses", label: `Cursos (${courses.length})` },
+    { id: "courses", label: "Cursos" },
+    { id: "contents", label: "Contenidos" },
+    { id: "rubrics", label: "Rúbricas" },
     { id: "activities", label: `Tareas (${activities.length})` },
     { id: "members", label: `Membresías (${members.length})` },
     { id: "course_members", label: `Inscripciones (${courseMembers.length})` },
@@ -202,7 +206,7 @@ export default function AdminPage() {
               {t.label}
             </button>
           ))}
-          <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={() => void loadAll()}>
+          <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={() => { setAcademicRefresh((n) => n + 1); void loadAll(); }}>
             Actualizar
           </button>
         </nav>
@@ -220,8 +224,14 @@ export default function AdminPage() {
           {activeTab === "orgs" ? (
             <OrgsPanel orgs={orgs} createdBy={userId} onSaved={loadAll} />
           ) : null}
+          {["courses", "contents", "rubrics"].includes(activeTab) ? (
+            <SuperAdminAcademicReadPanel key={`${activeTab}-${academicRefresh}`} section={activeTab} orgById={orgById} />
+          ) : null}
           {activeTab === "courses" ? (
-            <CoursesPanel courses={courses} orgs={orgs} orgById={orgById} createdBy={userId} onSaved={loadAll} />
+            <details>
+              <summary>Gestión de cursos existente</summary>
+              <CoursesPanel courses={courses} orgs={orgs} orgById={orgById} createdBy={userId} onSaved={loadAll} />
+            </details>
           ) : null}
           {activeTab === "activities" ? (
             <ActivitiesPanel

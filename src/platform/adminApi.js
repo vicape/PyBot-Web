@@ -343,3 +343,74 @@ export async function deleteAdminCourseMember({ courseId, userId }) {
 
   return { ok: !e, error: e?.message ?? null };
 }
+
+// Deliberately separate from the existing admin CRUD and each user's personal lists.
+const ADMIN_ACADEMIC_PAGE_SIZE = 50;
+const academicUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const academicLists = {
+  courses: ["courses", "id,title,org_id,created_by", null, null, "created_by"],
+  contents: ["learning_contents", "id,title,description,visibility,status,owner_id", null, null, "owner_id"],
+  rubrics: ["rubric_templates", "id,name,description,scoring_mode,owner_id", null, null, "owner_id"],
+  units: ["content_units", "id,title,description,position", "content_id", "position"],
+  lessons: ["content_lessons", "id,title,description,position,parent_lesson_id,item_type", "unit_id", "position"],
+  items: ["content_items", "id,title,type,position", "lesson_id", "position"],
+  blocks: ["lesson_blocks", "id,title,block_type,position", "lesson_id", "position"],
+  activities: ["activities", "id,title,description,created_by", "course_id", null, "created_by"],
+  activityRubrics: ["activity_rubrics", "id,activity_id,scoring_mode", "activity_id"],
+  activityCriteria: ["activity_rubric_criteria", "id,name,description,max_points,sort_order", "rubric_id", "sort_order"],
+  activityLevels: ["activity_rubric_levels", "id,name,descriptor,points,sort_order", "criterion_id", "sort_order"],
+  templateCriteria: ["rubric_template_criteria", "id,name,description,sort_order", "template_id", "sort_order"],
+  templateLevels: ["rubric_template_levels", "id,name,descriptor,points,sort_order", "criterion_id", "sort_order"],
+};
+const academicDetails = {
+  lesson: ["content_lessons", "id,document_json"],
+  item: ["content_items", "id,content,config"],
+  block: ["lesson_blocks", "id,content,starter_code"],
+  activity: ["activities", "id,starter_code,pybot_lesson_id,max_points"],
+};
+
+export async function fetchAdminAcademicPage(section, { parentId = null, cursor = null } = {}, client = getSupabase()) {
+  const empty = (error) => ({ rows: [], nextCursor: null, error });
+  if (!client) return empty("No hay conexión con la plataforma.");
+  if (!Object.hasOwn(academicLists, section)) return empty("Sección desconocida.");
+  const [table, columns, parent, order, owner] = academicLists[section];
+  if ((parent && !academicUuid.test(parentId || "")) || (!parent && parentId != null)) return empty("Referencia no válida.");
+  if (cursor !== null && (!academicUuid.test(cursor?.id || "") || (order && !Number.isSafeInteger(cursor.order)))) {
+    return empty("Página no válida.");
+  }
+  let query = client.from(table).select(columns);
+  if (parent) query = query.eq(parent, parentId);
+  if (order) query = query.order(order, { ascending: true });
+  if (cursor) {
+    query = order
+      ? query.or(`${order}.gt.${cursor.order},and(${order}.eq.${cursor.order},id.gt.${cursor.id})`)
+      : query.gt("id", cursor.id);
+  }
+  const { data, error } = await query.order("id", { ascending: true }).limit(ADMIN_ACADEMIC_PAGE_SIZE + 1);
+  if (error) return empty(error.message);
+  const rows = (data || []).slice(0, ADMIN_ACADEMIC_PAGE_SIZE);
+  let owners = new Map();
+  if (owner && rows.length) {
+    const ownerIds = [...new Set(rows.map((row) => row[owner]).filter(Boolean))];
+    if (ownerIds.length) {
+      const result = await client.from("profiles").select("id,display_name").in("id", ownerIds);
+      if (result.error) return empty(result.error.message);
+      owners = new Map((result.data || []).map((p) => [p.id, p.display_name]));
+    }
+  }
+  const last = rows.at(-1);
+  return {
+    rows: owner ? rows.map((row) => ({ ...row, owner_name: owners.get(row[owner]) || row[owner] || "Sin propietario" })) : rows,
+    nextCursor: data?.length > ADMIN_ACADEMIC_PAGE_SIZE ? { id: last.id, order: order ? last[order] : null } : null,
+    error: null,
+  };
+}
+
+export async function fetchAdminAcademicDetail(kind, id, client = getSupabase()) {
+  if (!client || !Object.hasOwn(academicDetails, kind) || !academicUuid.test(id || "")) {
+    return { row: null, error: "Detalle no disponible." };
+  }
+  const [table, columns] = academicDetails[kind];
+  const { data, error } = await client.from(table).select(columns).eq("id", id).maybeSingle();
+  return { row: data || null, error: error?.message || (data ? null : "No se encontró este recurso.") };
+}

@@ -8,6 +8,7 @@ export const TEST_SUITES = Object.freeze({
     "point7Gaps.test.mjs",
     "point8SnapshotIntegrity.test.mjs",
     "point9Rubrics.test.mjs",
+    "superAdminAcademicRead.test.mjs",
     "arduinoCompiler.test.mjs",
     "bleProtocol.test.mjs",
     "bleProtocolV3.test.mjs",
