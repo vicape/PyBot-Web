@@ -2,6 +2,12 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { parseContentMediaRef, resolveContentMediaUrl } from "../content-editor/contentMedia.js";
 import { fetchAdminAcademicDetail, fetchAdminAcademicPage } from "../../platform/adminApi.js";
 
+import { ACADEMIC_PREVIEW_MODES, academicPreviewMode, getAcademicVisibility, selectAdminActivityPreview } from "../../platform/adminAcademicPreview.js";
+
+import { academicEditSpec } from "../../platform/adminAcademicEdit.js";
+
+const CreatorEdit = lazy(() => import("./AdminAcademicEditForm.jsx"));
+const SnapshotViewer = lazy(() => import("../content-editor/AssignedContentSnapshotViewer.jsx"));
 const AssignedLessonViewer = lazy(() => import("../content-editor/AssignedLessonViewer.jsx"));
 const labels = {
   courses: "Cursos", contents: "Contenidos", rubrics: "Rúbricas", units: "Unidades",
@@ -54,7 +60,7 @@ function MaterialLink({ content }) {
   );
 }
 
-function Detail({ kind, id }) {
+function Detail({ kind, id, mode = "creator" }) {
   const [result, setResult] = useState(null);
   useEffect(() => {
     let live = true;
@@ -70,10 +76,14 @@ function Detail({ kind, id }) {
   const data = result.row;
   const content = data.document_json ?? data.content?.document_json ?? data.content?.document;
   const blocks = Array.isArray(content) ? content : content?.blocks;
+  const displayText = kind === "item"
+    ? mode === "creator" ? data.content : data.content?.body ?? data.content?.instructions ?? data.content?.prompt
+    : blocks?.length ? null : data.document_json ?? data.content;
   const fields = [
-    ["Contenido", kind === "item" ? data.content : blocks?.length ? null : data.document_json ?? data.content],
-    ["Configuración", data.config], ["Código inicial", data.starter_code],
-    ["Lección PyBot", data.pybot_lesson_id], ["Puntaje máximo", data.max_points],
+    ["Contenido", displayText], ["Código inicial", data.starter_code],
+    ...(mode === "creator" ? [
+      ["Configuración", data.config], ["Lección PyBot", data.pybot_lesson_id], ["Puntaje máximo", data.max_points],
+    ] : []),
   ].filter(([, value]) => value !== undefined && value !== null && value !== "");
   return (
     <>
@@ -96,12 +106,49 @@ function Detail({ kind, id }) {
   );
 }
 
-function AcademicRow({ section, row, orgById }) {
-  const title = row.title || row.name || (section === "activityRubrics" ? "Rúbrica" : "Sin título");
+function StudentActivityPreview({ id }) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetchAdminAcademicDetail("activityPreview", id).then(
+      (value) => { if (live) setResult(value); },
+      () => { if (live) setResult({ error: "No se pudo abrir la actividad." }); },
+    );
+    return () => { live = false; };
+  }, [id]);
+  if (!result) return <p role="status">Cargando actividad…</p>;
+  if (result.error) return <p role="alert" className="pbc-alert pbc-alert--error">{result.error}</p>;
+  const row = result.row;
+  const preview = selectAdminActivityPreview(row);
+  return (
+    <div className="pbc-activity-lesson">
+      <p className="auth-card__muted">Vista previa general. No representa las asignaciones personales de un alumno.</p>
+      {preview.kind === "snapshot" ? (
+        <Suspense fallback={<p role="status">Abriendo material asignado…</p>}>
+          <SnapshotViewer key={id} snapshot={preview.snapshot} interactive={false} />
+        </Suspense>
+      ) : preview.kind === "lesson" ? (
+        <Detail key={preview.id} kind="lesson" id={preview.id} mode="student" />
+      ) : (
+        <p>No hay material adjunto a esta actividad.</p>
+      )}
+      {row.starter_code ? (
+        <div><strong>Código inicial</strong><pre style={{ whiteSpace: "pre-wrap" }}>{row.starter_code}</pre></div>
+      ) : null}
+    </div>
+  );
+}
+
+function AcademicRow({ section, row, orgById, mode }) {
+  const [edited, setEdited] = useState(null);
+  const [revision, setRevision] = useState(0);
+  const title = edited?.title || row.title || row.name || (section === "activityRubrics" ? "Rúbrica" : "Sin título");
+  const rowDescription = edited && Object.hasOwn(edited,"description") ? edited.description : row.description || row.descriptor;
   const meta = [
-    row.owner_name && `Propietario: ${row.owner_name}`,
+    mode === "creator" && row.owner_name && `Propietario: ${row.owner_name}`,
     section === "courses" && (row.org_id ? orgById?.get(row.org_id)?.name || row.org_id : "Curso personal"),
-    row.status, row.visibility, row.item_type || row.type || row.block_type,
+    section === "contents" && mode === "visitor" ? getAcademicVisibility(row) : null,
+    mode === "creator" ? row.status : null, mode === "creator" ? row.visibility : null, row.item_type || row.type || row.block_type,
     row.scoring_mode === "points" ? "Por puntos" : row.scoring_mode === "qualitative" ? "Cualitativa" : null,
     row.points != null ? `${row.points} puntos` : row.max_points != null ? `Máximo: ${row.max_points}` : null,
   ].filter(Boolean).join(" · ");
@@ -116,16 +163,27 @@ function AcademicRow({ section, row, orgById }) {
     <li style={{ marginBlock: "0.5rem" }}>
       <strong>{title}</strong>
       {meta ? <div>{meta}</div> : null}
-      {row.description || row.descriptor ? <div>{row.description || row.descriptor}</div> : null}
-      {detail ? <Fold title="Ver detalle"><Detail kind={detail} id={row.id} /></Fold> : null}
+      {rowDescription ? <div>{rowDescription}</div> : null}
+      {mode === "creator" && academicEditSpec(section) ? (
+        <Fold title="Editar original">
+          <Suspense fallback={<p role="status">Abriendo edición…</p>}>
+            <CreatorEdit section={section} id={row.id} onSaved={(fields) => { setEdited(fields); setRevision((n) => n+1); }} />
+          </Suspense>
+        </Fold>
+      ) : null}
+      {section === "activities" && mode === "student" ? (
+        <Fold title="Abrir como alumno"><StudentActivityPreview id={row.id} /></Fold>
+      ) : detail ? (
+        <Fold title={mode === "creator" ? "Ver detalle" : "Abrir material"}><Detail key={revision} kind={detail} id={row.id} mode={mode} /></Fold>
+      ) : null}
       {nested.map((part) => (
-        <Fold key={part} title={labels[part]}><AcademicList section={part} parentId={row.id} /></Fold>
+        <Fold key={part} title={labels[part]}><AcademicList section={part} parentId={row.id} mode={mode} /></Fold>
       ))}
     </li>
   );
 }
 
-function AcademicList({ section, parentId = null, orgById }) {
+function AcademicList({ section, parentId = null, orgById, mode }) {
   const [rows, setRows] = useState([]);
   const [next, setNext] = useState(null);
   const [request, setRequest] = useState({ cursor: null });
@@ -156,7 +214,7 @@ function AcademicList({ section, parentId = null, orgById }) {
   };
   return (
     <div>
-      {rows.length ? <ul>{rows.map((r) => <AcademicRow key={r.id} section={section} row={r} orgById={orgById} />)}</ul> : null}
+      {rows.length ? <ul>{rows.map((r) => <AcademicRow key={r.id} section={section} row={r} orgById={orgById} mode={mode} />)}</ul> : null}
       {!rows.length && !loading && !error ? <p>No hay registros.</p> : null}
       {loading ? <p role="status">Cargando…</p> : null}
       {error ? <p role="alert" className="pbc-alert pbc-alert--error">{error}</p> : null}
@@ -170,11 +228,26 @@ function AcademicList({ section, parentId = null, orgById }) {
   );
 }
 
-export default function SuperAdminAcademicReadPanel({ section, orgById }) {
+export default function SuperAdminAcademicReadPanel({ section, orgById, mode, onMode }) {
+  const selected = academicPreviewMode(mode);
   return (
     <section aria-label={`Consulta: ${labels[section]}`}>
-      <h2>{labels[section]} · Solo lectura</h2>
-      <AcademicList key={section} section={section} orgById={orgById} />
+      <h2>{labels[section]} · {selected === "creator" ? "Edición supervisada" : "Solo lectura"}</h2>
+      <div className="pbc-filter-tabs" role="group" aria-label="Ver como">
+        {Object.entries(ACADEMIC_PREVIEW_MODES).map(([id, view]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={id === selected}
+            onClick={() => onMode(id)}
+            className={`pbc-filter-tab${id === selected ? " pbc-filter-tab--active" : ""}`}
+          >
+            {view.label}
+          </button>
+        ))}
+      </div>
+      <p className="auth-card__muted">{ACADEMIC_PREVIEW_MODES[selected].description}</p>
+      <AcademicList key={`${section}-${selected}`} section={section} orgById={orgById} mode={selected} />
     </section>
   );
 }

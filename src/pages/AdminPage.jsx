@@ -63,6 +63,7 @@ export default function AdminPage() {
   const [denied, setDenied] = useState(false);
   const [activeTab, setActiveTab] = useState("visits");
   const [academicRefresh, setAcademicRefresh] = useState(0);
+  const [academicMode, setAcademicMode] = useState("creator");
   const [userId, setUserId] = useState(null);
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
@@ -225,9 +226,9 @@ export default function AdminPage() {
             <OrgsPanel orgs={orgs} createdBy={userId} onSaved={loadAll} />
           ) : null}
           {["courses", "contents", "rubrics"].includes(activeTab) ? (
-            <SuperAdminAcademicReadPanel key={`${activeTab}-${academicRefresh}`} section={activeTab} orgById={orgById} />
+            <SuperAdminAcademicReadPanel key={`${activeTab}-${academicRefresh}`} section={activeTab} orgById={orgById} mode={academicMode} onMode={setAcademicMode} />
           ) : null}
-          {activeTab === "courses" ? (
+          {activeTab === "courses" && academicMode === "creator" ? (
             <details>
               <summary>Gestión de cursos existente</summary>
               <CoursesPanel courses={courses} orgs={orgs} orgById={orgById} createdBy={userId} onSaved={loadAll} />

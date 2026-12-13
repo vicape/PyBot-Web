@@ -1,3 +1,4 @@
+import { academicEditSpec, academicEditValues } from "./adminAcademicEdit.js";
 import { getSupabase } from "../supabaseClient.js";
 import { slugifyOrganizationName } from "../slugify.js";
 import { updateCourseActivity } from "./courseActivityApi.js";
@@ -367,6 +368,7 @@ const academicDetails = {
   item: ["content_items", "id,content,config"],
   block: ["lesson_blocks", "id,content,starter_code"],
   activity: ["activities", "id,starter_code,pybot_lesson_id,max_points"],
+  activityPreview: ["activities", "id,title,description,starter_code,content_lesson_id,content_snapshot"],
 };
 
 export async function fetchAdminAcademicPage(section, { parentId = null, cursor = null } = {}, client = getSupabase()) {
@@ -413,4 +415,24 @@ export async function fetchAdminAcademicDetail(kind, id, client = getSupabase())
   const [table, columns] = academicDetails[kind];
   const { data, error } = await client.from(table).select(columns).eq("id", id).maybeSingle();
   return { row: data || null, error: error?.message || (data ? null : "No se encontró este recurso.") };
+}
+
+export async function fetchAdminAcademicEdit(section, id, client = getSupabase()) {
+  const spec = academicEditSpec(section);
+  if (!client || !spec || !academicUuid.test(id || "")) return { fields: null, error: "Recurso no disponible." };
+  const [kind, table, columns] = spec;
+  const { data, error } = await client.from(table).select(columns).eq("id", id).maybeSingle();
+  return { fields: data ? academicEditValues(kind, data) : null, error: error?.message || (data ? null : "No se encontró el recurso.") };
+}
+
+export async function saveAdminAcademicEdit(section, id, expected, changes, client = getSupabase()) {
+  const spec = academicEditSpec(section);
+  if (!client || !spec || !academicUuid.test(id || "")) return { fields: null, error: "Recurso no disponible." };
+  const { data, error } = await client.rpc("admin_edit_academic_record", {
+    p_kind: spec[0],
+    p_id: id,
+    p_expected: expected,
+    p_patch: changes,
+  });
+  return { fields: data ?? null, error: error?.message || (data ? null : "No se pudo confirmar el guardado.") };
 }
