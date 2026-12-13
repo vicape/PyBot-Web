@@ -356,7 +356,7 @@ const academicLists = {
   contents: ["learning_contents", "id,title,description,visibility,status,owner_id,original_creator_id", null, null, "owner_id"],
   rubrics: ["rubric_templates", "id,name,description,scoring_mode,owner_id", null, null, "owner_id"],
   units: ["content_units", "id,title,description,position", "content_id", "position"],
-  lessons: ["content_lessons", "id,title,description,position,parent_lesson_id,item_type", "unit_id", "position"],
+  lessons: ["content_lessons", "id,title,description,position", "unit_id", "position"],
   items: ["content_items", "id,title,type,position", "lesson_id", "position"],
   blocks: ["lesson_blocks", "id,title,block_type,position", "lesson_id", "position"],
   activities: ["activities", "id,title,description,created_by", "course_id", null, "created_by"],

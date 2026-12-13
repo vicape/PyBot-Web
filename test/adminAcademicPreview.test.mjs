@@ -120,3 +120,39 @@ test("menu catalogs scope authors, institution course IDs and Community publicat
   assert.equal((await fetchAdminAcademicPage("rubrics", { authorId: "invalid" }, client)).error, "Autor no válido.");
   assert.deepEqual(calls, []);
 });
+
+test("SuperAdmin unit catalog reads lessons from the current schema and pages by unit and position", async () => {
+  const { fetchAdminAcademicPage } = await import("../src/platform/adminApi.js");
+  const unit = "e3000000-0000-4000-8000-000000000021";
+  const ids = Array.from({ length: 51 }, (_, n) => `e3000000-0000-4000-8000-${String(n + 100).padStart(12, "0")}`);
+  const known = new Set(["id", "title", "description", "position"]);
+  const calls = [];
+  const client = {
+    from(table) { calls.push(["table", table]); return this; },
+    select(fields) {
+      calls.push(["select", fields]);
+      for (const key of fields.split(",")) {
+        assert.ok(known.has(key), `column content_lessons.${key} does not exist`);
+      }
+      return this;
+    },
+    eq(...args) { calls.push(["eq", ...args]); return this; },
+    order(name) { calls.push(["order", name]); return this; },
+    or(filter) { calls.push(["cursor", filter]); return this; },
+    limit(count) {
+      assert.equal(count, 51);
+      return { data: ids.map((id, i) => ({ id, title: `Lección ${i + 1}`, position: i })) };
+    },
+  };
+  const result = await fetchAdminAcademicPage("lessons", { parentId: unit }, client);
+  assert.equal(result.error, null);
+  assert.equal(result.rows.length, 50);
+  assert.equal(result.rows[0].title, "Lección 1");
+  assert.deepEqual(result.nextCursor, { id: ids[49], order: 49 });
+  assert.deepEqual(calls.splice(0), [
+    ["table", "content_lessons"], ["select", "id,title,description,position"],
+    ["eq", "unit_id", unit], ["order", "position"], ["order", "id"],
+  ]);
+  await fetchAdminAcademicPage("lessons", { parentId: unit, cursor: result.nextCursor }, client);
+  assert.ok(calls.some(([kind, query]) => kind === "cursor" && query.includes(ids[49])));
+});
