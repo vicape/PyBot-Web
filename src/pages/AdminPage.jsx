@@ -11,6 +11,7 @@ import {
   fmtDate,
   useCrudMessage,
 } from "../components/admin/adminUi.jsx";
+import AdminUserCoursesPanel from "../components/admin/AdminUserCoursesPanel.jsx";
 import SuperAdminAcademicReadPanel from "../components/admin/SuperAdminAcademicReadPanel.jsx";
 import PyBotClassLayout from "../components/pybotclass/layout/PyBotClassLayout.jsx";
 import {
@@ -169,6 +170,7 @@ export default function AdminPage() {
     { id: "users", label: `Usuarios (${profiles.length})` },
     { id: "orgs", label: `Instituciones (${orgs.length})` },
     { id: "courses", label: "Cursos" },
+    { id: "user_courses", label: "Cursos por usuario" },
     { id: "contents", label: "Contenidos" },
     { id: "rubrics", label: "Rúbricas" },
     { id: "activities", label: `Tareas (${activities.length})` },
@@ -225,6 +227,7 @@ export default function AdminPage() {
           {activeTab === "orgs" ? (
             <OrgsPanel orgs={orgs} createdBy={userId} onSaved={loadAll} />
           ) : null}
+          {activeTab === "user_courses" ? <AdminUserCoursesPanel key={academicRefresh} /> : null}
           {["courses", "contents", "rubrics"].includes(activeTab) ? (
             <SuperAdminAcademicReadPanel key={`${activeTab}-${academicRefresh}`} section={activeTab} orgById={orgById} mode={academicMode} onMode={setAcademicMode} />
           ) : null}

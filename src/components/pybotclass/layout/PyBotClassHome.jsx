@@ -63,13 +63,15 @@ function emptyCoursesDesc({ canTeach, wantsTeacher }) {
   return t("pcNoCoursesStudentDesc");
 }
 
-function CourseCards({
+export function CourseCards({
   filtered,
   canTeach,
   wantsTeacher,
   onCreateCourse,
   onJoinCourse,
   variant = "courses",
+  readOnly = false,
+  onPreviewCourse,
 }) {
   const isCoursesVariant = variant === "courses";
 
@@ -83,7 +85,7 @@ function CourseCards({
         <p className="pbc-empty-state__desc">
           {emptyCoursesDesc({ canTeach, wantsTeacher })}
         </p>
-        <div className="pbc-empty-state__actions">
+        {!readOnly ? <div className="pbc-empty-state__actions">
           <button type="button" className="pbc-btn pbc-btn--primary" onClick={onCreateCourse}>
             <span aria-hidden>
               <CompactCreateIcon />
@@ -102,7 +104,7 @@ function CourseCards({
             </span>
             {t("pcOpenIde")}
           </a>
-        </div>
+        </div> : null}
       </div>
     );
   }
@@ -212,15 +214,17 @@ function CourseCards({
                 ) : null}
               </div>
               <div className="pbc-content-card__actions-row pbc-content-card__direct-actions">
-                <Link
-                  to={`/dashboard/classes/${c.course_id}`}
-                  className="pbc-content-card__link"
-                >
-                  {t("pcOpenCourse")}
-                  <span aria-hidden>
-                    <PbcIcon name="next" size={14} />
-                  </span>
-                </Link>
+                {readOnly ? (
+                  <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={() => onPreviewCourse?.(c)}>
+                    {t("pcOpenCourse")}
+                    <span aria-hidden><PbcIcon name="next" size={14} /></span>
+                  </button>
+                ) : (
+                  <Link to={`/dashboard/classes/${c.course_id}`} className="pbc-content-card__link">
+                    {t("pcOpenCourse")}
+                    <span aria-hidden><PbcIcon name="next" size={14} /></span>
+                  </Link>
+                )}
               </div>
             </article>
           );
