@@ -112,7 +112,7 @@ function EmailForm({ mode, next }) {
 
 export function EmailAuthLinkPage({ intent }) {
   const navigate = useNavigate();
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
   const verification = useRef(null);
   const [status, setStatus] = useState("checking");
   const [password, setPassword] = useState("");
@@ -122,7 +122,28 @@ export function EmailAuthLinkPage({ intent }) {
   const recovery = intent === "recovery";
   useEffect(() => {
     let live = true;
-    if (verification.current?.hash !== hash) {
+    const callback = `${search}${hash}`;
+    const query = new URLSearchParams(search);
+    const code = query.get("code");
+    const nativeSignup = !recovery && emailAuthEnabled() && !hash &&
+      query.getAll("code").length === 1 && !query.has("error") && !query.has("error_code") &&
+      /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(code ?? "");
+    if (nativeSignup) {
+      // The provider may already have verified the email, even on a different device.
+      // A URL code alone never grants access; use normal password sign-in.
+      const sb = getSupabase();
+      const finish = () => {
+        if (!live) return;
+        if (new URLSearchParams(window.location.search).get("code") === code) {
+          window.history.replaceState(window.history.state, "", window.location.pathname);
+        }
+        setStatus(sb ? "signin" : "invalid");
+      };
+      if (sb) sb.auth.getSession().then(finish, finish);
+      else finish();
+      return () => { live = false; };
+    }
+    if (verification.current?.callback !== callback) {
       setStatus("checking");
       const tokenHash = readEmailAuthToken(hash);
       window.history.replaceState(window.history.state, "", window.location.pathname);
@@ -130,7 +151,7 @@ export function EmailAuthLinkPage({ intent }) {
       const promise = !sb || !tokenHash ? Promise.resolve(null) :
         sb.auth.verifyOtp({ token_hash:tokenHash, type:recovery ? "recovery" : "signup" })
           .then(({data,error}) => error ? null : data?.session ?? null).catch(() => null);
-      verification.current = {hash, promise};
+      verification.current = {callback, promise};
     }
     verification.current.promise.then(session => {
       if (!live) return;
@@ -147,7 +168,7 @@ export function EmailAuthLinkPage({ intent }) {
       setStatus("ready");
     });
     return () => { live = false; };
-  }, [navigate, recovery, hash]);
+  }, [navigate, recovery, hash, search]);
 
   async function replacePassword(e) {
     e.preventDefault();
@@ -173,6 +194,7 @@ export function EmailAuthLinkPage({ intent }) {
   return <Shell title={recovery ? "Elegí una contraseña nueva" : "Confirmá tu correo"}>
     {status === "checking" && <p role="status">Verificando el enlace…</p>}
     {status === "invalid" && <p role="alert">El enlace no es válido o venció. Pedí uno nuevo.</p>}
+    {status === "signin" && <p role="status">Si confirmaste tu correo, ya podés <Link to="/login/email">ingresar con correo y contraseña</Link>.</p>}
     {status === "ready" && recovery && <form onSubmit={replacePassword} aria-busy={busy}>
       <label>Nueva contraseña <input type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={password} onChange={e=>setPassword(e.target.value)} /></label>
       <button type="submit" disabled={busy}>{busy ? "Un momento…" : "Guardar contraseña"}</button>
