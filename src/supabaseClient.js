@@ -1,6 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 
+import { emailAuthEnabled, isNativeEmailRecoveryUrl, observeNativeEmailRecovery } from "./platform/emailAuth.js";
+
 let singleton = null;
+let nativeEmailRecovery = null;
 
 /**
  * Cliente Supabase (browser). Retorna null si faltan env.
@@ -17,6 +20,8 @@ export function getSupabase() {
       : "";
   if (!url || !key) return null;
   if (!singleton) {
+    const nativeRecovery = typeof window !== "undefined" && emailAuthEnabled() &&
+      isNativeEmailRecoveryUrl(new URL(window.location.href));
     singleton = createClient(url, key, {
       auth: {
         persistSession: true,
@@ -24,10 +29,20 @@ export function getSupabase() {
         flowType: "pkce",
       },
     });
+    if (nativeRecovery) nativeEmailRecovery = observeNativeEmailRecovery(singleton.auth);
   }
   return singleton;
 }
 
 export function isSupabaseConfigured() {
   return getSupabase() !== null;
+}
+
+export function getNativeEmailRecovery() {
+  getSupabase();
+  return nativeEmailRecovery ?? Promise.resolve(null);
+}
+
+export function clearNativeEmailRecovery() {
+  nativeEmailRecovery = null;
 }

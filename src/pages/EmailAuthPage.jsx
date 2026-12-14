@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { getSupabase } from "../supabaseClient.js";
+import { getSupabase, getNativeEmailRecovery, clearNativeEmailRecovery } from "../supabaseClient.js";
 import { emailAuthEnabled, emailAuthTarget, emailRegistrationFields, readEmailAuthToken, safeEmailAuthNext } from "../platform/emailAuth.js";
 import "../styles/email-auth.css";
 
@@ -146,11 +146,20 @@ export function EmailAuthLinkPage({ intent }) {
     if (verification.current?.callback !== callback) {
       setStatus("checking");
       const tokenHash = readEmailAuthToken(hash);
-      window.history.replaceState(window.history.state, "", window.location.pathname);
       const sb = emailAuthEnabled() && getSupabase();
-      const promise = !sb || !tokenHash ? Promise.resolve(null) :
-        sb.auth.verifyOtp({ token_hash:tokenHash, type:recovery ? "recovery" : "signup" })
+      let promise = Promise.resolve(null);
+      if (sb && tokenHash) {
+        window.history.replaceState(window.history.state, "", window.location.pathname);
+        promise = sb.auth.verifyOtp({ token_hash:tokenHash, type:recovery ? "recovery" : "signup" })
           .then(({data,error}) => error ? null : data?.session ?? null).catch(() => null);
+      } else if (sb && recovery) {
+        promise = getNativeEmailRecovery().then(session => {
+          if (window.location.pathname === "/auth/password-reset") {
+            window.history.replaceState(window.history.state, "", window.location.pathname);
+          }
+          return session;
+        });
+      }
       verification.current = {callback, promise};
     }
     verification.current.promise.then(session => {
@@ -186,6 +195,7 @@ export function EmailAuthLinkPage({ intent }) {
       }
       const {error: err} = await auth.updateUser({password});
       if (err) return setError("No pudimos cambiar la contraseña. Probá otra contraseña de al menos 12 caracteres.");
+      clearNativeEmailRecovery();
       navigate(HOME, {replace:true});
     } catch { setError(FAIL); }
     finally { lock.current = false; setBusy(false); }
