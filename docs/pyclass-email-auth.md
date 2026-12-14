@@ -19,3 +19,9 @@ El login por Google y Classroom no cambian. La ruta de correo no asigna roles, n
 GoTrue oficial 2.199.0 + PostgreSQL + buzón SMTP en loopback, datos sintéticos. Reproduce alta por correo para una identidad Google existente (ambas capitalizaciones), contraseña rechazada, correo duplicado no enviado, preservación de identificador e identidad, verificación de correo nuevo de un solo uso y dos altas simultáneas con un único usuario. La identidad Google es una fixture, no un OAuth real; el curso asociado es un registro sintético, no un recorrido del curso. No sustituye la validación del entorno de pruebas con SMTP externo y las dos cuentas.
 
 Repetir localmente con Python (psycopg[binary] y aiosmtpd), PostgreSQL instalado y el release oficial de GoTrue con su directorio migrations. Establecer PYCLASS_TEST_PG_BIN, PYCLASS_TEST_AUTH_DIR y, si el binario de PostgreSQL lo requiere, PYCLASS_TEST_PG_LIB. Ejecutar: python test/manual/pyclass_auth_duplicate_local.py. Usar un equipo de pruebas que permita servicios loopback.
+
+## Piloto individual con el correo integrado
+
+En `PyClass Auth Staging`, se puede probar exclusivamente el alta y el ingreso con el correo que ya pertenece al equipo de Supabase. El proyecto usa una base vacía e independiente; Vercel recibe solo la URL y la clave publicable del proyecto aislado para esta rama Preview. No usar credenciales ni datos de producción.
+
+La plantilla integrada confirma la dirección en Supabase y devuelve un `code` de PKCE. La vista de vuelta ofrece ingresar con correo y contraseña; un código en la URL no es prueba de identidad y no habilita un acceso por sí mismo. Este modo no valida recuperación de contraseña, destinatarios externos al equipo ni recorridos académicos; esos casos siguen siendo previos al lanzamiento y requieren SMTP propio y el esquema académico en staging.
