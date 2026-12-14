@@ -112,6 +112,7 @@ function EmailForm({ mode, next }) {
 
 export function EmailAuthLinkPage({ intent }) {
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const verification = useRef(null);
   const [status, setStatus] = useState("checking");
   const [password, setPassword] = useState("");
@@ -121,15 +122,17 @@ export function EmailAuthLinkPage({ intent }) {
   const recovery = intent === "recovery";
   useEffect(() => {
     let live = true;
-    if (!verification.current) {
-      const tokenHash = readEmailAuthToken(window.location.hash);
+    if (verification.current?.hash !== hash) {
+      setStatus("checking");
+      const tokenHash = readEmailAuthToken(hash);
       window.history.replaceState(window.history.state, "", window.location.pathname);
       const sb = emailAuthEnabled() && getSupabase();
-      verification.current = !sb || !tokenHash ? Promise.resolve(null) :
+      const promise = !sb || !tokenHash ? Promise.resolve(null) :
         sb.auth.verifyOtp({ token_hash:tokenHash, type:recovery ? "recovery" : "signup" })
           .then(({data,error}) => error ? null : data?.session ?? null).catch(() => null);
+      verification.current = {hash, promise};
     }
-    verification.current.then(session => {
+    verification.current.promise.then(session => {
       if (!live) return;
       if (!session) return setStatus("invalid");
       if (!recovery) {
@@ -144,12 +147,12 @@ export function EmailAuthLinkPage({ intent }) {
       setStatus("ready");
     });
     return () => { live = false; };
-  }, [navigate, recovery]);
+  }, [navigate, recovery, hash]);
 
   async function replacePassword(e) {
     e.preventDefault();
     if (status !== "ready" || lock.current) return;
-    const verified = await verification.current;
+    const verified = await verification.current?.promise;
     if (!verified?.user?.id || lock.current) return;
     lock.current = true;
     setBusy(true); setError("");
