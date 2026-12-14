@@ -1,0 +1,10 @@
+.email-auth{min-height:100dvh;display:grid;place-items:center;padding:20px;background:#f3f6fc;color:#192b46}
+.email-auth__card{width:min(100%,440px);box-sizing:border-box;background:#fff;border:1px solid #d6e0f0;border-radius:16px;padding:clamp(16px,5vw,32px);overflow-wrap:anywhere}
+.email-auth__card img{display:block;max-width:100%;height:auto;margin-left:-15px}
+.email-auth__card h1{font-size:clamp(24px,4vw,33px);line-height:1.15;margin:6px 0 14px}
+.email-auth__card form,.email-auth__card label{display:grid;gap:6px}
+.email-auth__card form{gap:14px}.email-auth__card label{font-weight:650}.email-auth__card small{font-weight:400}
+.email-auth__card input,.email-auth__card button{box-sizing:border-box;width:100%;min-height:44px;border-radius:8px;padding:8px 10px;font:inherit}
+.email-auth__card input{border:1px solid #8b9cbc;background:white;color:#192b46}.email-auth__card button{border:0;background:#224fbc;color:white;font-weight:700}
+.email-auth__card button:disabled{opacity:.65;cursor:wait}.email-auth__card a{color:#204aab}.email-auth__card a:focus-visible,.email-auth__card button:focus-visible,.email-auth__card input:focus-visible{outline:3px solid #6381cb;outline-offset:2px}
+.email-auth__card nav{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:16px}.email-auth__error,.email-auth__message{margin:12px 0;padding:8px;border-radius:8px}.email-auth__error{background:#fff0ee;color:#8c2429}.email-auth__message{background:#eaf5ed;color:#205f45}

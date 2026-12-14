@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import { saveGoogleProfile, getGoogleProfile } from "../authSession.js";
 import { getSupabase, isSupabaseConfigured } from "../supabaseClient.js";
+import { emailAuthEnabled, safeEmailAuthNext } from "../platform/emailAuth.js";
 import { baseLoginOAuthOptions } from "../platform/googleOAuth.js";
 import {
   loadAppearanceFromStorage,
@@ -295,6 +296,14 @@ export default function LoginPage() {
                       {oauthBusy ? t("entryGoogleLoading") : googleLabel}
                     </span>
                   </button>
+                ) : null}
+
+                {supabaseConfigured && emailAuthEnabled() ? (
+                  <Link className="entry-link entry-link--primary" to={"/login/email?" + new URLSearchParams({
+                    next: safeEmailAuthNext(new URLSearchParams(window.location.search).get("next"), window.location.origin),
+                  })}>
+                    {lang === "es" ? "Continuar con correo" : "Continue with email"}
+                  </Link>
                 ) : null}
 
                 {showGIS ? (

@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import PyBotIDE from "./PyBotIDE.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
+import EmailAuthPage, { EmailAuthLinkPage } from "./pages/EmailAuthPage.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
 import AuthCallbackPage from "./pages/AuthCallbackPage.jsx";
 import ClassroomAuthCallbackPage from "./pages/ClassroomAuthCallbackPage.jsx";
@@ -28,6 +29,9 @@ function AppRoutes() {
       <Routes>
         <Route path="/" element={<PyBotIDE />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/login/email" element={<EmailAuthPage />} />
+        <Route path="/auth/email-confirm" element={<EmailAuthLinkPage key="signup" intent="signup" />} />
+        <Route path="/auth/password-reset" element={<EmailAuthLinkPage key="recovery" intent="recovery" />} />
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route path="/auth/classroom/callback" element={<ClassroomAuthCallbackPage />} />
         <Route path="/join" element={<JoinOrgPage />} />
