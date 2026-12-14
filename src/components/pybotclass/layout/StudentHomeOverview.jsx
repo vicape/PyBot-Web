@@ -25,6 +25,7 @@ export default function StudentHomeOverview({
   continueCourse = null,
   onCreateCourse,
   onJoinCourse,
+  secondaryAction = null,
 }) {
   const hasContinue = Boolean(continueCourse?.course_id);
   const continueHref = hasContinue
@@ -51,6 +52,9 @@ export default function StudentHomeOverview({
             </p>
           ) : null}
         </div>
+        {secondaryAction ? (
+          <div className="pbc-hero-block__actions">{secondaryAction}</div>
+        ) : null}
       </header>
 
       <div className="pbc-student-continue">
