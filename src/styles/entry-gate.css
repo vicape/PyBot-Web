@@ -228,6 +228,10 @@ body:has(.auth-root.entry-root),
   max-height: 2.8rem;
   object-fit: contain;
 }
+.entry-root[data-pbc-theme="dark"] .entry-top__pyclass img {
+  background-color: #f5f8fc;
+  border-radius: 8px;
+}
 @media (max-width: 480px) {
   .entry-top { flex-wrap: wrap; }
   .entry-top__pyclass { order: 3; flex: 0 0 100%; justify-content: center; }

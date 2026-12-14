@@ -200,10 +200,10 @@ export default function LoginPage() {
           </a>
           <div className="entry-top__pyclass" aria-label="PyClass">
             <img
-              src="/branding/pyclass-logo-secondary.svg"
+              src="/branding/pyclass-logo.webp"
               alt="PyClass"
               width={150}
-              height={48}
+              height={50}
               decoding="async"
             />
           </div>

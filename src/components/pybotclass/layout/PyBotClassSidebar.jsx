@@ -129,13 +129,15 @@ export default function PyBotClassSidebar({
       aria-label={t("pcNavigation")}
     >
       <Link to="/dashboard/classes" className="pbc-sidebar__brand" onClick={onClose}>
-        <span className="pbc-sidebar__logo" aria-hidden>
-          {"</>"}
-        </span>
-        <span>
-          <div className="pbc-sidebar__title">PyBotClass</div>
-          <div className="pbc-sidebar__subtitle">{t("pcTechnologyEducation")}</div>
-        </span>
+        <img
+          className="pbc-sidebar__logo"
+          src="/branding/pyclass-logo.webp"
+          alt="PyClass"
+          width={150}
+          height={50}
+          decoding="async"
+        />
+        <span className="pbc-sidebar__subtitle">{t("pcTechnologyEducation")}</span>
       </Link>
 
       <nav className="pbc-sidebar__nav" aria-label={t("pcDailyNav")}>
