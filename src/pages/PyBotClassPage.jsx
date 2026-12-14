@@ -1,6 +1,6 @@
 import { t } from "../i18n.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AccountSettings from "../components/dashboard/AccountSettings.jsx";
 import ClassroomPanel from "../components/dashboard/ClassroomPanel.jsx";
 import AppearanceSettings from "../components/pybotclass/layout/AppearanceSettings.jsx";
@@ -44,6 +44,9 @@ function PyBotClassAccountPanel({ user, onProfileUpdated, onPreferredRoleUpdated
           {t("pcAccount")}
         </h1>
       </div>
+      {import.meta.env.VITE_PYCLASS_AI_DRAFTS === "true" && (
+        <p><Link className="auth-link" to="/dashboard/ai-drafts">Borradores de IA y claves de conexión</Link></p>
+      )}
       <AccountSettings
         user={user}
         onProfileUpdated={onProfileUpdated}
