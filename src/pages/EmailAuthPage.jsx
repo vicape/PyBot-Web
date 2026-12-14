@@ -12,7 +12,7 @@ const MODES = {
   resend: { title: "Reenviá la confirmación", button: "Reenviar enlace" },
   forgot: { title: "Recuperá tu contraseña", button: "Enviar enlace" },
 };
-const CONFIRM_HINT = "Si corresponde, te va a llegar un correo para confirmar tu dirección. Revisá también Spam.";
+const CONFIRM_HINT = "Si corresponde, te va a llegar un correo para confirmar tu dirección. Revisá también Spam. Si ya entrás con Google, seguí usando Continuar con Google para acceder a tu cuenta.";
 const FAIL = "No pudimos completar el pedido. Probá de nuevo en unos minutos.";
 
 function Shell({ title, children }) {
