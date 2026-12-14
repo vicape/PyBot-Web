@@ -57,6 +57,22 @@ function CompactContentIcon() {
   return <PbcIcon name="content" size={20} />;
 }
 
+function AiDraftsHomeLink() {
+  if (import.meta.env.VITE_PYCLASS_AI_DRAFTS !== "true") return null;
+
+  return (
+    <Link to="/dashboard/ai-drafts" className="pbc-btn pbc-btn--ghost">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"
+        aria-hidden="true" focusable="false">
+        <path d="M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9L10 3Z" />
+        <path d="M18 13v6m-3-3h6M19 3v4m-2-2h4" />
+      </svg>
+      Borradores de IA
+    </Link>
+  );
+}
+
 function CompactIdeIcon() {
   return <PbcIcon name="ide" size={18} />;
 }
@@ -698,6 +714,7 @@ export default function PyBotClassHome({
             firstName={firstName}
             studentCourseCount={studentCourses.length}
             continueCourse={continueCourse}
+            secondaryAction={<AiDraftsHomeLink />}
             onCreateCourse={onCreateCourse}
             onJoinCourse={onJoinCourse}
           />
@@ -773,6 +790,7 @@ export default function PyBotClassHome({
               </span>
               {t("pcOpenIde")}
             </a>
+            <AiDraftsHomeLink />
             {hasStaffAccess ? (
               <button
                 type="button"
@@ -828,16 +846,6 @@ export default function PyBotClassHome({
               <span className="pbc-action-card__desc">{t("pcActionCreateContentHint")}</span>
             </span>
           </Link>
-
-          {import.meta.env.VITE_PYCLASS_AI_DRAFTS === "true" && (hasTeachingContext || wantsTeacher) && (
-            <Link to="/dashboard/ai-drafts" className="pbc-action-card pbc-action-card--content">
-              <span className="pbc-action-card__icon" aria-hidden><CompactContentIcon /></span>
-              <span className="pbc-action-card__body">
-                <span className="pbc-action-card__title">Borradores de IA</span>
-                <span className="pbc-action-card__desc">Revisá lo que preparó tu asistente antes de usarlo.</span>
-              </span>
-            </Link>
-          )}
 
           <button type="button" className="pbc-action-card pbc-action-card--join" onClick={onJoinCourse}>
             <span className="pbc-action-card__icon pbc-action-card__icon--violet" aria-hidden>
