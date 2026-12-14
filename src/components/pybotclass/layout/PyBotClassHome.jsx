@@ -829,6 +829,16 @@ export default function PyBotClassHome({
             </span>
           </Link>
 
+          {import.meta.env.VITE_PYCLASS_AI_DRAFTS === "true" && (hasTeachingContext || wantsTeacher) && (
+            <Link to="/dashboard/ai-drafts" className="pbc-action-card pbc-action-card--content">
+              <span className="pbc-action-card__icon" aria-hidden><CompactContentIcon /></span>
+              <span className="pbc-action-card__body">
+                <span className="pbc-action-card__title">Borradores de IA</span>
+                <span className="pbc-action-card__desc">Revisá lo que preparó tu asistente antes de usarlo.</span>
+              </span>
+            </Link>
+          )}
+
           <button type="button" className="pbc-action-card pbc-action-card--join" onClick={onJoinCourse}>
             <span className="pbc-action-card__icon pbc-action-card__icon--violet" aria-hidden>
               <CompactJoinIcon />

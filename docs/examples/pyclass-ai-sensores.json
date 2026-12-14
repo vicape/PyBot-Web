@@ -1,0 +1,41 @@
+{
+  "title": "Introducción a sensores con ESP32",
+  "course": {
+    "title": "ESP32: medir el ambiente"
+  },
+  "materials": [
+    {
+      "kind": "material",
+      "title": "Sensores y mediciones",
+      "text": "Compará dos mediciones de temperatura. ¿Qué puede explicar la diferencia?"
+    },
+    {
+      "kind": "assignment",
+      "title": "Investigación breve",
+      "text": "Registrá tres mediciones y justificá cuál tomarías como referencia."
+    }
+  ],
+  "rubrics": [
+    {
+      "name": "Registro y explicación",
+      "scoring_mode": "points",
+      "criteria": [
+        {
+          "name": "Interpretación",
+          "levels": [
+            {
+              "name": "Inicial",
+              "descriptor": "Registra valores sin explicarlos.",
+              "points": 1
+            },
+            {
+              "name": "Logrado",
+              "descriptor": "Justifica la diferencia con evidencia.",
+              "points": 4
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

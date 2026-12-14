@@ -19,6 +19,7 @@ import LessonEditorPage from "./pages/LessonEditorPage.jsx";
 import CommunityPage from "./pages/CommunityPage.jsx";
 import SharedContentPage from "./pages/SharedContentPage.jsx";
 import MyRubricsPage from "./pages/MyRubricsPage.jsx";
+import AiDraftsPage, { aiDraftsEnabled } from "./pages/AiDraftsPage.jsx";
 import TelemetryBootstrap from "./components/TelemetryBootstrap.jsx";
 import { isSupabaseConfigured } from "./supabaseClient.js";
 
@@ -43,6 +44,7 @@ function AppRoutes() {
         <Route path="/dashboard/content" element={<MyContentPage />} />
         <Route path="/dashboard/content/:contentId" element={<ContentEditorPage />} />
         <Route path="/dashboard/content/:contentId/lessons/:lessonId" element={<LessonEditorPage />} />
+        {aiDraftsEnabled && <Route path="/dashboard/ai-drafts" element={<AiDraftsPage />} />}
         <Route path="/dashboard/rubrics" element={<MyRubricsPage />} />
         <Route path="/dashboard/community" element={<CommunityPage />} />
         <Route path="/dashboard/community/:contentId" element={<SharedContentPage />} />
