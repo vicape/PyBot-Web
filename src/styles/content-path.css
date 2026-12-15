@@ -66,3 +66,21 @@
 }
 .pbc-content-reader__header-row { flex-wrap: wrap; }
 .pbc-content-open-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .3rem; }
+
+/* The order actions stay visible beside the unit title, including on touch screens. */
+.pbc-content-unit-order-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .375rem;
+  min-width: 0;
+}
+.pbc-unit-order-controls .pbc-order-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.pbc-unit-order-status:not(:empty) { margin: .25rem 0; color: var(--pbc-text-muted, #475569); }
+@media (max-width: 360px) {
+  .pbc-content-unit-order-row .pbc-content-open-row { gap: .35rem; padding-inline: .5rem; }
+  .pbc-content-unit-order-row .pbc-content-open-row__cue { display: none; }
+}

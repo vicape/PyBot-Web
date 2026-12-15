@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ContentOpenRow, ContentPath, useContentHeading } from "../components/content-editor/ContentPath.jsx";
+import { ContentOpenRow, ContentPath, UnitOrderControls, useContentHeading } from "../components/content-editor/ContentPath.jsx";
 import AssignLessonModal from "../components/content-editor/AssignLessonModal.jsx";
 import ShareContentModal from "../components/content-editor/ShareContentModal.jsx";
 import ContentMetaChips from "../components/pybotclass/content/ContentMetaChips.jsx";
@@ -152,6 +152,8 @@ export default function ContentEditorPage() {
   const [err, setErr] = useState("");
   const [superAdmin, setSuperAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [unitOrderNotice, setUnitOrderNotice] = useState("");
+  const unitOrderBusy = useRef(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [assignTarget, setAssignTarget] = useState(null);
   const [canAssign, setCanAssign] = useState(false);
@@ -464,12 +466,24 @@ export default function ContentEditorPage() {
   };
 
   const moveUnit = async (unitId, direction) => {
-    if (busy) return;
+    if (busy || unitOrderBusy.current) return;
+    unitOrderBusy.current = true;
     setBusy(true);
-    const { error } = await moveContentUnit(unitId, direction);
-    setBusy(false);
-    if (error) setErr(error);
-    else void load();
+    setErr("");
+    setUnitOrderNotice("");
+    try {
+      const result = await moveContentUnit(unitId, direction);
+      // Read the persisted order without rebuilding every lesson or resetting the current view.
+      const { rows, error } = await listContentUnits(contentId);
+      if (!error) setUnits(rows);
+      if (result.error || error) setErr(result.error || error);
+      else setUnitOrderNotice(t("pcSavedShort"));
+    } catch {
+      setErr(t("pcUnexpectedError"));
+    } finally {
+      unitOrderBusy.current = false;
+      setBusy(false);
+    }
   };
 
   const moveLessonItem = async (lessonId, direction) => {
@@ -663,6 +677,8 @@ export default function ContentEditorPage() {
           </section>
         ) : null}
 
+        <div className="pbc-unit-order-status" role="status" aria-live="polite">{unitOrderNotice}</div>
+
         {units.length === 0 ? (
           <div className="pbc-content-editor__empty" role="status">
             <p>{t("pcNoUnitsYet")}</p>
@@ -671,10 +687,19 @@ export default function ContentEditorPage() {
           <section aria-label={t("pcPathUnits")}>
             <ContentPath title={t("pcPathUnits")} parents={[content.title]} headingRef={headingRef} />
             <p>{t("pcPathChooseUnit")}</p>
-            <ul className="pbc-content-level-list">
-              {units.map((unit) => <li key={unit.id}><ContentOpenRow title={unit.title || t("pcUnitFallback")}
-                description={unit.description} onOpen={() => showStructure("unit", unit.id)} /></li>)}
-            </ul>
+            <ol className="pbc-content-level-list">
+              {units.map((unit, unitIndex) => {
+                const title = unit.title || t("pcUnitFallback");
+                return (
+                  <li className={units.length > 1 ? "pbc-content-unit-order-row" : undefined} key={unit.id}>
+                    <ContentOpenRow title={`${unitIndex + 1}. ${title}`} description={unit.description}
+                      onOpen={() => showStructure("unit", unit.id)} />
+                    {units.length > 1 ? <UnitOrderControls title={title} index={unitIndex} total={units.length}
+                      busy={busy} onMove={(direction) => void moveUnit(unit.id, direction)} /> : null}
+                  </li>
+                );
+              })}
+            </ol>
           </section>
         ) : (
           <div className={`pbc-structure-tree${showFullStructure ? "" : " pbc-structure-tree--focused"}`}>
@@ -703,26 +728,8 @@ export default function ContentEditorPage() {
                       {unitIndex + 1} — {unit.title}
                     </span>
                     <div className="pbc-structure-row__actions">
-                      <div className="pbc-order-btns">
-                        <button
-                          type="button"
-                          className="pbc-order-btn"
-                          onClick={() => void moveUnit(unit.id, "up")}
-                          disabled={busy || unitIndex === 0}
-                          aria-label={t("pcMoveUnitUp")}
-                        >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          className="pbc-order-btn"
-                          onClick={() => void moveUnit(unit.id, "down")}
-                          disabled={busy || unitIndex === units.length - 1}
-                          aria-label={t("pcMoveUnitDown")}
-                        >
-                          ↓
-                        </button>
-                      </div>
+                      <UnitOrderControls title={unit.title || t("pcUnitFallback")} index={unitIndex}
+                        total={units.length} busy={busy} onMove={(direction) => void moveUnit(unit.id, direction)} />
                       <CompactMenu disabled={busy}>
                         {(close) => (
                           <>
