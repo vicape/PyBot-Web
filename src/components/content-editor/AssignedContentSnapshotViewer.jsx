@@ -29,7 +29,7 @@ import {
 import { ContentOpenRow, ContentPath, useContentHeading } from "./ContentPath.jsx";
 import { normalizeReadOnlyFencedCode } from "./normalizeReadOnlyFencedCode.js";
 
-function ReadOnlyDoc({ docKey, initialContent }) {
+export function ReadOnlyDoc({ docKey, initialContent }) {
   const renderContent = useMemo(
     () => normalizeReadOnlyFencedCode(initialContent),
     [initialContent],
