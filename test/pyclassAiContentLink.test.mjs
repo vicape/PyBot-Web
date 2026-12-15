@@ -50,15 +50,22 @@ test("one public tool list; exact capability payloads; no owner or target inject
   t.mock.method(globalThis,"fetch",async(url,opts)=>{
     assert.equal(url.origin,"https://database.invalid");
     seen.push([url.pathname,JSON.parse(opts.body)]);
-    if(url.pathname.endsWith("_redeem")) return Response.json({session,content_title:"Info",outline:[]});
+    if(url.pathname.endsWith("_redeem_context")) return Response.json({session,content_title:"Info",outline:[],lesson_context_allowed:true,content_profile:{age_min:12,age_max:13}});
+    if(url.pathname.endsWith("_lesson_context")) return Response.json({lesson_ref:target,items:[],lesson_excerpt:"Texto de la lección"});
     return Response.json({proposal_id:proposalId,content_id:target,replayed:false});
   });
   const init=await run({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-11-25"}});
   assert.equal(init.data.result.protocolVersion,"2025-11-25");
   const available=await run({jsonrpc:"2.0",id:2,method:"tools/list"});
-  assert.deepEqual(available.data.result.tools.map(t=>t.name),["open_pyclass_class_link","save_pyclass_class_proposal"]);
+  assert.deepEqual(available.data.result.tools.map(t=>t.name),["get_pyclass_guide","read_pyclass_lesson_context","open_pyclass_class_link","save_pyclass_class_proposal"]);
   const open=await run(call("open_pyclass_class_link",{link}));
   assert.equal(open.data.result.structuredContent.session,session);
+  assert.equal(open.data.result.structuredContent.content_profile.age_min,12);
+  assert.equal(open.data.result.structuredContent.guide.version,"2026-12-15.1");
+  const guideReply=await run(call("get_pyclass_guide",{}));
+  assert.match(guideReply.data.result.structuredContent.item_types.assignment,/no lo asigna/);
+  const excerpt=await run(call("read_pyclass_lesson_context",{session,lesson_ref:target}));
+  assert.equal(excerpt.data.result.structuredContent.lesson_excerpt,"Texto de la lección");
   const proposed={title:"Capítulo",units:[]};
   const bad=await run(call("save_pyclass_class_proposal",{session,proposal:proposed,owner_id:target}));
   assert.equal(bad.data.error.code,-32602);
@@ -68,8 +75,9 @@ test("one public tool list; exact capability payloads; no owner or target inject
   assert.match(saved.data.result.structuredContent.review_url,new RegExp(target+"\\?"));
   assert.ok(!JSON.stringify(saved.data).includes(session));
   assert.deepEqual(seen,[
-    ["/rest/v1/rpc/pyclass_ai_content_link_redeem",{p_code:link.split("#")[1]}],
-    ["/rest/v1/rpc/pyclass_ai_content_link_submit",{p_session:session,p_proposal:proposed}],
+    ["/rest/v1/rpc/pyclass_ai_content_link_redeem_context",{p_code:link.split("#")[1]}],
+    ["/rest/v1/rpc/pyclass_ai_content_link_lesson_context",{p_session:session,p_lesson_ref:target}],
+    ["/rest/v1/rpc/pyclass_ai_content_link_submit_context",{p_session:session,p_proposal:proposed}],
   ]);
 });
 test("revocation and database failures never disclose secret or upstream text; feature flag disables both routes",async(t)=>{
