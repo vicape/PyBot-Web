@@ -84,3 +84,24 @@
   .pbc-content-unit-order-row .pbc-content-open-row { gap: .35rem; padding-inline: .5rem; }
   .pbc-content-unit-order-row .pbc-content-open-row__cue { display: none; }
 }
+
+.pbc-lesson-resource-toggle {
+  display: inline-flex;
+  min-height: 44px;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .2rem .45rem;
+  padding: .3rem .1rem;
+  border: 0;
+  background: transparent;
+  color: var(--pbc-primary, #2563eb);
+  text-align: start;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pbc-lesson-resource-toggle:hover { text-decoration: underline; }
+.pbc-lesson-resource-toggle:focus-visible { outline: 2px solid var(--pbc-focus, #3b82f6); outline-offset: 2px; }
+.pbc-lesson-resource-toggle__count { color: var(--pbc-text-muted, #475569); font-size: .875rem; }

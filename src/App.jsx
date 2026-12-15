@@ -15,6 +15,7 @@ import PyBotClassPage from "./pages/PyBotClassPage.jsx";
 import PyBotClassCoursePage from "./pages/PyBotClassCoursePage.jsx";
 import MyContentPage from "./pages/MyContentPage.jsx";
 import ContentEditorPage from "./pages/ContentEditorPage.jsx";
+import ContentPreviewPage from "./pages/ContentPreviewPage.jsx";
 import LessonEditorPage from "./pages/LessonEditorPage.jsx";
 import CommunityPage from "./pages/CommunityPage.jsx";
 import SharedContentPage from "./pages/SharedContentPage.jsx";
@@ -43,6 +44,7 @@ function AppRoutes() {
         <Route path="/dashboard/classes/:courseId" element={<PyBotClassCoursePage />} />
         <Route path="/dashboard/content" element={<MyContentPage />} />
         <Route path="/dashboard/content/:contentId" element={<ContentEditorPage />} />
+        <Route path="/dashboard/content/:contentId/preview" element={<ContentPreviewPage />} />
         <Route path="/dashboard/content/:contentId/lessons/:lessonId" element={<LessonEditorPage />} />
         {aiDraftsEnabled && <Route path="/dashboard/ai-drafts" element={<AiDraftsPage />} />}
         <Route path="/dashboard/rubrics" element={<MyRubricsPage />} />

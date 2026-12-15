@@ -29,6 +29,17 @@ import {
 import { ContentOpenRow, ContentPath, useContentHeading } from "./ContentPath.jsx";
 import { normalizeReadOnlyFencedCode } from "./normalizeReadOnlyFencedCode.js";
 
+function hasReadableDocument(doc) {
+  return Array.isArray(doc) && doc.some((block) => {
+    if (!block) return false;
+    if (block.type !== "paragraph") return Boolean(block.type);
+    const inline = block.content;
+    return (typeof inline === "string" && Boolean(inline.trim())) ||
+      (Array.isArray(inline) && inline.some((node) => node?.type === "text" ? Boolean(node.text?.trim()) : Boolean(node?.type))) ||
+      hasReadableDocument(block.children);
+  });
+}
+
 function ReadOnlyDoc({ docKey, initialContent }) {
   const renderContent = useMemo(
     () => normalizeReadOnlyFencedCode(initialContent),
@@ -218,7 +229,9 @@ function SnapshotItemCard({
         {item.config?.required === false ? (
           <span className="pbc-content-toc__badge">Opcional</span>
         ) : null}
-        <span className="pbc-pill pbc-pill--muted">{statusLabel(status)}</span>
+        {interactive || status !== ITEM_PROGRESS_STATUS.NOT_STARTED ? (
+          <span className="pbc-pill pbc-pill--muted">{statusLabel(status)}</span>
+        ) : null}
         {itemSubmission?.version ? (
           <span className="pbc-pill pbc-pill--muted">
             {itemSubmissionVersionLabel(itemSubmission.version)}
@@ -231,13 +244,15 @@ function SnapshotItemCard({
         ) : null}
       </div>
 
-      {item.content?.body || item.content?.instructions || item.content?.prompt ? (
+      {hasReadableDocument(item.content?.document_json) ? (
+        <ReadOnlyDoc docKey={item.snapshotItemId} initialContent={item.content.document_json} />
+      ) : item.content?.body || item.content?.instructions || item.content?.prompt ? (
         <p className="auth-card__muted" style={{ margin: "0.35rem 0 0", whiteSpace: "pre-wrap" }}>
           {item.content.body || item.content.instructions || item.content.prompt}
         </p>
       ) : null}
 
-      {videoUrl && interactive ? (
+      {videoUrl && (interactive || isSafeLessonLink(videoUrl)) ? (
         <div className="pbc-content-reader__item-media" style={{ marginTop: "0.5rem" }}>
           <video
             controls
@@ -367,6 +382,10 @@ function SnapshotItemsList({
       })}
     </ul>
   );
+}
+
+export function ReadOnlyLessonResources({ items }) {
+  return <SnapshotItemsList items={items} interactive={false} />;
 }
 
 /** Real learning objectives only — never invent placeholders. */
@@ -680,15 +699,12 @@ function LessonMode({
         <article className="pbc-content-reader__article" aria-labelledby="pbc-reader-lesson-title">
           <LearningObjectives objectives={learningObjectives} />
 
-          <div
-            className="pbc-lesson-workspace pbc-lesson-workspace--preview"
-            onPointerDown={() => {
-              if (!engagement) return;
-              engagement.activateLessonDocument?.();
-            }}
-          >
-            <ReadOnlyDoc docKey={lesson.id} initialContent={lesson.document_json} />
-          </div>
+          {hasReadableDocument(lesson.document_json) ? (
+            <div className="pbc-lesson-workspace pbc-lesson-workspace--preview"
+              onPointerDown={() => engagement?.activateLessonDocument?.()}>
+              <ReadOnlyDoc docKey={lesson.id} initialContent={lesson.document_json} />
+            </div>
+          ) : !lesson.items?.length ? <p className="auth-card__muted">{t("pcNoContentToShow")}</p> : null}
 
           <SnapshotItemsList
             items={lesson.items}
@@ -911,14 +927,11 @@ function LessonDocumentSurface({
   return (
     <div className="pbc-lesson-workspace pbc-lesson-workspace--preview pbc-assigned-lesson" {...surfaceProps}>
       <ProgressPercent aggregates={aggregates} learningStatus={learningStatus} />
-      <div
-        onPointerDown={() => {
-          if (!engagement) return;
-          engagement.activateLessonDocument?.();
-        }}
-      >
-        <ReadOnlyDoc docKey={snapshot.sourceId} initialContent={snapshot.document_json} />
-      </div>
+      {hasReadableDocument(snapshot.document_json) ? (
+        <div onPointerDown={() => engagement?.activateLessonDocument?.()}>
+          <ReadOnlyDoc docKey={snapshot.sourceId} initialContent={snapshot.document_json} />
+        </div>
+      ) : !items.length ? <p className="auth-card__muted">{t("pcNoContentToShow")}</p> : null}
       <SnapshotItemsList
         items={items}
         progressByItemId={progressMap}

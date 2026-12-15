@@ -202,14 +202,24 @@ export async function buildContentSnapshot(opts) {
   if (sourceType === "content") {
     const { content, error } = await getContent(sourceId);
     if (error || !content) return { snapshot: null, error: error || "not_found" };
-    const { rows: units } = await listContentUnits(sourceId);
+    const { rows: units, error: unitsError } = await listContentUnits(sourceId);
+    if (opts.strictRead && unitsError) return { snapshot: null, error: unitsError };
     const unitSnaps = [];
     for (const u of units) {
-      const { rows: lessons } = await listUnitLessons(u.id);
+      const { rows: lessons, error: lessonsError } = await listUnitLessons(u.id);
+      if (opts.strictRead && lessonsError) return { snapshot: null, error: lessonsError };
       const lessonSnaps = [];
       for (const l of lessons) {
-        const { lesson } = await getLesson(l.id);
-        const items = await loadFrozenLessonItems(l.id);
+        const { lesson, error: lessonError } = await getLesson(l.id);
+        if (opts.strictRead && (lessonError || !lesson)) return { snapshot: null, error: lessonError || "not_found" };
+        let items;
+        if (opts.strictRead) {
+          const { rows: itemRows, error: itemsError } = await listLessonItems(l.id);
+          if (itemsError) return { snapshot: null, error: itemsError };
+          items = (itemRows || []).map(freezeSnapshotItem).filter(Boolean);
+        } else {
+          items = await loadFrozenLessonItems(l.id);
+        }
         lessonSnaps.push({
           id: l.id,
           title: l.title,
