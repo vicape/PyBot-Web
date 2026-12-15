@@ -23,7 +23,7 @@ for (const p of (await readdir(bootstrap)).sort()) {
   catch (e) { throw new Error("Baseline migration failed: " + p + ": " + e.message); }
   loaded++;
 }
-for (const file of ["20261214225500_pyclass_ai_drafts.sql","20261215001530_pyclass_ai_content_links.sql","20261215002730_pyclass_ai_context.sql"]) {
+for (const file of ["20261214225500_pyclass_ai_drafts.sql","20261215001530_pyclass_ai_content_links.sql","20261215002730_pyclass_ai_context.sql","20261215005630_pyclass_ai_proposal_paste.sql"]) {
   await db.exec(await readFile(new URL("../../supabase/migrations/"+file, import.meta.url), "utf8"));
 }
 const owner="10000000-0000-4000-8000-000000000011", other="10000000-0000-4000-8000-000000000012";
@@ -180,5 +180,29 @@ await rpc("revoke",[target]);
 await as("anon");
 await assert.rejects(rpc("lesson_context",[context.session,originalLesson]),{code:"PT401"});
 console.log("OK: public guide, scoped metadata, legacy read isolation, sanitized excerpts, cross-content rejection, existing-lesson append and review.");
+
+
+await as("anon");
+const paste=(contentId,key,data)=>x("select public.pyclass_ai_content_proposal_paste($1,$2,$3::jsonb) v",[contentId,key,JSON.stringify(data)]);
+const pasteKey="60000000-0000-4000-8000-000000000011";
+await assert.rejects(paste(target,pasteKey,added),{code:"42501"});
+await as("authenticated",other);
+await assert.rejects(paste(target,pasteKey,added),{code:"PT404"});
+await as("authenticated",owner);
+await assert.rejects(paste(target,pasteKey,{...added,add_to_lessons:[{...added.add_to_lessons[0],lesson_ref:foreignLesson}]}),{code:"PT404"});
+const pasted={...added,title:"Pegar desde cualquier IA",add_to_lessons:[{lesson_ref:originalLesson,items:[{title:"Práctica pegada",kind:"exercise",text:"Compará las salidas."}]}]};
+const pastedReceipt=await paste(target,pasteKey,pasted);
+assert.equal(pastedReceipt.replayed,false);
+assert.equal((await paste(target,pasteKey,pasted)).replayed,true);
+await assert.rejects(paste(target,pasteKey,{...pasted,title:"Otro"}),{code:"PT409"});
+assert.equal((await rpc("read",[target,pastedReceipt.proposal_id])).add_to_lessons[0].lesson_title,"From Blocks to Code");
+await db.exec("reset role");
+assert.equal(await x("select count(*)::int v from public.content_items where lesson_id=$1",[originalLesson]),2);
+assert.equal(await x("select grant_id v from pyclass_ai_private.content_link_proposals where id=$1",[pastedReceipt.proposal_id]),null);
+await as("authenticated",owner);
+assert.equal((await rpc("apply",[target,pastedReceipt.proposal_id])).items_added,1);
+await db.exec("reset role");
+assert.equal(await x("select count(*)::int v from public.content_items where lesson_id=$1",[originalLesson]),3);
+console.log("OK: clipboard proposal owner isolation, no external grant, scoped target, retries and human review.");
 
 await db.close();

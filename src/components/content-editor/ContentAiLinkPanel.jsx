@@ -1,3 +1,4 @@
+import ContentAiPastePanel from "./ContentAiPastePanel.jsx";
 import { useCallback, useEffect, useId, useState } from "react";
 
 const labels = {material:"Material",example:"Ejemplo",exercise:"Ejercicio",assignment:"Actividad"};
@@ -15,7 +16,7 @@ function message(error) {
   return messages[error?.message] || messages[error?.code] || "No se pudo completar la acción. Probá de nuevo.";
 }
 
-export default function ContentAiLinkPanel({ client, contentId, title, canApply, onApplied }) {
+export default function ContentAiLinkPanel({ client, contentId, title, canApply, onApplied, units, lessonsByUnit }) {
   const labelId = useId();
   const [active, setActive] = useState(null);
   const [rows, setRows] = useState([]);
@@ -106,6 +107,8 @@ export default function ContentAiLinkPanel({ client, contentId, title, canApply,
         </div>
       ) : null}
     </div>
+    <ContentAiPastePanel client={client} contentId={contentId} title={title} units={units} lessonsByUnit={lessonsByUnit}
+      onSaved={async (id) => { await refresh(); await open(id); }} />
     <details className="pbc-panel-card" id="propuestas-ia" open={rows.length > 0 || undefined}
       style={{marginBlock:"0.2rem",padding:"0.85rem",flex:"1 0 100%",order:1,boxSizing:"border-box",minWidth:0}}>
       <summary style={{cursor:"pointer"}}>Propuestas de IA para este contenido{rows.length ? ` (${rows.length})` : ""}</summary>
