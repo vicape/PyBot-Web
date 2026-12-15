@@ -16,7 +16,7 @@ Ejemplo de pedido: «Prepará un curso de ESP32 para Y8, con tres actividades y 
 | --- | --- |
 | Claude web y escritorio | Un conector remoto que permita un encabezado fijo de autorización, según las [opciones de Anthropic](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities). |
 | ChatGPT normal | OpenAI documenta [la instalación de un MCP privado con OAuth](https://developers.openai.com/api/docs/guides/custom-mcp-server). Este endpoint con clave no equivale a una app instalada; falta el inicio de sesión integrado y la verificación desde un chat. |
-| Gemini web | Google documenta [las apps personalizadas por MCP](https://support.google.com/gemini/answer/13695044); la disponibilidad depende de la cuenta. No asumir soporte de encabezados ni declarar compatibilidad hasta probarlo en la interfaz. |
+| Gemini web | Google [limita actualmente las apps personalizadas en Gemini a cuentas personales en Estados Unidos y en inglés](https://support.google.com/gemini/answer/17209137). No se puede prometer la conexión nativa desde Argentina ni con cuentas escolares. Otros clientes basados en Gemini pueden usar MCP o REST si admiten la autenticación correspondiente. |
 | Otros asistentes o automatizaciones | Cliente MCP Streamable HTTP que admita encabezados fijos, o capacidad para llamar a una API REST con credenciales protegidas. |
 
 Para un cliente que no pueda conectarse ni llamar una API, el modelo puede preparar el paquete según el contrato, pero no guardarlo por sí solo.
