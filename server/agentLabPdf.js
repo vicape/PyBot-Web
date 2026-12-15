@@ -1,7 +1,7 @@
 const PAGE_LIMIT=110;
 const fold=s=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
 export async function readStudyPdf(bytes,{query="",pageStart=1,pageEnd=0,limit=8500}={}){
-  const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const {getDocument}=await import("unpdf/pdfjs");
   const task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,useWasm:false,stopAtErrors:true,verbosity:0});
   try {
     const doc=await task.promise;
