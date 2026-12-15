@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TYPES, LANGS, detectParameters } from "../lib/agentLabDraft.js";
 import "./agent-lab.css";
+import AgentLabStudyPanel from "./AgentLabStudyPanel.jsx";
 
 const BLANK={type:"",subject:"",topic:"",level:"",language:"",hours:"",minutes:"",maxWords:"",customType:"",customLanguage:"",objective:"",images:"none",imageQuery:""};
 const EMPTY_SOURCE={title:"",text:"",url:""};
@@ -19,6 +20,9 @@ export default function AgentLabPage() {
   const [uploads,setUploads]=useState([]), [result,setResult]=useState(null), [hidden,setHidden]=useState([]);
   const [error,setError]=useState(""), [busy,setBusy]=useState(false), [failedPhotos,setFailedPhotos]=useState([]);
   const [last,setLast]=useState(null), [languageSearch,setLanguageSearch]=useState("");
+  const [study,setStudy]=useState({active:false,ready:false,topics:[],strict:true});
+  const effectiveType=p.type||detectParameters(notes).type;
+  useEffect(()=>{if(effectiveType!=="assessment")setStudy({active:false,ready:false,topics:[],strict:true});},[effectiveType]);
   const end=useRef(null), more=useRef(null), localUrls=useRef([]);
   useEffect(()=>()=>{localUrls.current.forEach(URL.revokeObjectURL);},[]);
   const field=(key)=>({value:p[key],onChange:e=>setP(prev=>({...prev,[key]:e.target.value}))});
@@ -45,7 +49,10 @@ export default function AgentLabPage() {
     const detected=detectParameters(notes);
     const setup=Object.fromEntries(Object.entries(p).map(([k,v])=>[k,v||detected[k]||""]));
     const duration=setup.hours===""&&setup.minutes==="" ? 50 : Number(setup.hours||0)*60+Number(setup.minutes||0);
-    const data=compact ? last : {message:notes, sources, parameters:{...setup,duration,maxWords:Number(setup.maxWords||650)},
+    if(!compact&&setup.type==="assessment"&&study.active&&(!study.ready||(study.strict&&!study.topics.length))){
+      setError("Leé el material y confirmá al menos un tema, o quitá el material para seguir sin usarlo.");return;
+    }
+    const data=compact ? last : {message:notes, sources, study:setup.type==="assessment"&&study.ready?{topics:study.topics,strict:study.strict}:undefined, parameters:{...setup,duration,maxWords:Number(setup.maxWords||650)},
       localImages: setup.images==="upload" ? uploads : []};
     if(!data) return;
     setBusy(true);setError("");
@@ -95,6 +102,7 @@ export default function AgentLabPage() {
       </div>
       <label>Consigna libre<textarea placeholder="Ej.: Armame una guía de Ciencias en alemán para 15 años, sin Internet." value={notes} onChange={e=>setNotes(e.target.value)} onBlur={fillDetected} maxLength={2500} rows={3}/></label>
       <button type="button" className="al-tertiary" onClick={fillDetected}>Completar casillas desde la consigna</button>
+      {effectiveType==="assessment"&&<AgentLabStudyPanel onScope={setStudy} busy={busy}/>}
       <details ref={more} className="al-options"><summary>Más opciones · objetivo, extensión, fuentes e imágenes</summary>
         <div className="al-grid">
           <Input label="Objetivo de aprendizaje" placeholder="¿Qué deberían poder hacer al final?" maxLength={320} {...field("objective")}/>
@@ -127,6 +135,7 @@ export default function AgentLabPage() {
       {result.imageStatus==="empty"&&<p role="status">No encontré imágenes con los permisos requeridos. La ficha queda sin imágenes de catálogo.</p>}
       {result.imageStatus==="unavailable"&&<p role="status">Openverse no pudo responder. La ficha se generó igual.</p>}
       {result.draft&&<>
+        {result.draft.testedTopics?.length>0&&<p className="al-note">Temas declarados en la evaluación: {result.draft.testedTopics.join(", ")}. Revisá las consignas antes de usarla.</p>}
         <section className="al-block"><h3>Objetivo</h3><p className="al-text" lang={language}>{result.draft.objective}</p></section>
         {block("opening",labels[0],0,picture(pics[0]))}{block("development",labels[1],1,picture(pics[1]))}
         {result.sources?.length>0&&<section className="al-block"><h3>Material para entregar · fuentes originales</h3>

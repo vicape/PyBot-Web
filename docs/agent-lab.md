@@ -23,3 +23,7 @@ El prototipo genera un borrador para revisar; no guarda ni publica material.
 - Las fuentes se mantienen literalmente y las evidencias citadas se cotejan con ellas. La interpretación queda para revisión docente.
 - Imágenes locales (solo navegador) o candidatas CC0/PDM/CC BY/CC BY-SA de Openverse, con autor, licencia y página original. No se afirma que Openverse avale el contenido.
 - Pruebas: `node --test test/agent-lab/*.test.mjs`.
+
+## Material visto en clase
+En «Evaluación» se puede pegar un enlace HTTPS público (HTML, TXT o Markdown), un enlace a Google Docs cuyo texto sea accesible sin sesión, o un enlace a una colección, unidad o lección propia de PyClass. Para enlaces de PyClass se usa la sesión habitual y su permiso de lectura; nunca se consultan alumnos, entregas ni calificaciones. Los documentos privados externos no se fuerzan a compartir: se puede pegar el fragmento o adjuntar un TXT/Markdown.
+El análisis devuelve temas con evidencia literal verificable. El docente elige qué evaluar; por defecto se instruye al generador a limitarse a la selección y se verifica su lista declarada. Todavía requiere revisión docente de cada consigna. No se persiste el archivo, el material ni la evaluación. El análisis lee hasta 8.500 caracteres y avisa si es parcial.

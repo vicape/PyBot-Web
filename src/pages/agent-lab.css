@@ -15,3 +15,7 @@
 .agent-lab-scroll .al-picture{margin:12px 0 20px}.agent-lab-scroll .al-picture img{display:block;max-width:100%;max-height:400px;object-fit:contain}.agent-lab-scroll .al-picture figcaption{font-size:.9rem;margin:6px 0}
 .agent-lab-scroll a{color:#155498}.agent-lab-scroll :focus-visible{outline:2px solid #1564b9;outline-offset:2px}
 @media(max-width:500px){.agent-lab-scroll .al-shell{padding:14px 12px 30px}.agent-lab-scroll .al-panel{padding:14px}.agent-lab-scroll h1{font-size:1.8rem}}
+
+.agent-lab-scroll .al-study{margin:16px 0;border-color:#9fb8d9}
+.agent-lab-scroll .al-study-check{display:flex;align-items:baseline;gap:8px}
+.agent-lab-scroll .al-study-check input{width:auto;flex:none;margin:0}
