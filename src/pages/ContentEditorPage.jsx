@@ -617,6 +617,14 @@ export default function ContentEditorPage() {
           <button type="button" className="pbc-btn pbc-btn--primary" onClick={openCreateUnit} disabled={busy}>
             + {t("pcNewUnit")}
           </button>
+          <Link to={{ pathname: `/dashboard/content/${contentId}/preview`, search: searchParams.toString() }}
+            className="pbc-btn pbc-btn--ghost">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+              <circle cx="12" cy="12" r="2.8" />
+            </svg>
+            {t("pcPreview")}
+          </Link>
           {import.meta.env.VITE_PYCLASS_AI_CLASS_LINKS === "true" && content.owner_id === user.id ? (
             <ContentAiLinkPanel
               key={content.id}
@@ -775,6 +783,9 @@ export default function ContentEditorPage() {
                         lessons.map((lesson, lessonIndex) => {
                           const lessonOpen = showFullStructure ? expandedLessons[lesson.id] !== false : Boolean(focusedLessons[lesson.id]);
                           const items = itemsByLesson[lesson.id] ?? [];
+                          const toggleResources = () => showFullStructure
+                            ? toggleLesson(lesson.id)
+                            : setFocusedLessons((prev) => ({ ...prev, [lesson.id]: !prev[lesson.id] }));
                           return (
                             <div key={lesson.id} id={`lesson-${lesson.id}`} className="pbc-structure-lesson">
                               <div className="pbc-structure-row pbc-structure-row--lesson">
@@ -783,16 +794,20 @@ export default function ContentEditorPage() {
                                   className="pbc-structure-toggle"
                                   aria-label={`${t("pcPathMaterials")}: ${lesson.title}`}
                                   aria-expanded={lessonOpen}
-                                  onClick={() => showFullStructure ? toggleLesson(lesson.id) : setFocusedLessons((prev) => ({ ...prev, [lesson.id]: !prev[lesson.id] }))}
+                                  onClick={toggleResources}
                                 >
                                   {lessonOpen ? "▾" : "▸"}
                                 </button>
                                 <span className="pbc-structure-row__title">
                                   <span className="pbc-type-badge">{t("pcItemType_lesson")}</span>{" "}
                                   {showFullStructure ? `${unitIndex + 1}.${lessonIndex + 1} — ${lesson.title}` : (
-                                    <Link to={`/dashboard/content/${contentId}/lessons/${lesson.id}`} aria-label={`${t("pcPathOpenLesson")}: ${lesson.title}`}>
+                                    <button type="button" className="pbc-lesson-resource-toggle" onClick={toggleResources}
+                                      aria-expanded={lessonOpen} aria-controls={`resources-${lesson.id}`}>
                                       {lesson.title}
-                                    </Link>
+                                      {items.length > 0 && <span className="pbc-lesson-resource-toggle__count">
+                                        {t("pcPathMaterials")} ({items.length})
+                                      </span>}
+                                    </button>
                                   )}
                                 </span>
                                 <div className="pbc-structure-row__actions">
@@ -853,7 +868,7 @@ export default function ContentEditorPage() {
                               </div>
 
                               {lessonOpen ? (
-                                <ul className="pbc-structure-items">
+                                <ul className="pbc-structure-items" id={`resources-${lesson.id}`}>
                                   {items.map((item, itemIndex) => {
                                     const itemType = item.type || item.item_type || "material";
                                     return (
@@ -914,6 +929,11 @@ export default function ContentEditorPage() {
                                     );
                                   })}
                                   <li className="pbc-structure-add">
+                                    <Link className="pbc-btn pbc-btn--ghost pbc-btn--sm"
+                                      to={`/dashboard/content/${contentId}/lessons/${lesson.id}`}
+                                      aria-label={t("pcWriteContentOf").replace("{title}", () => lesson.title || t("pcUntitled"))}>
+                                      {t("pcWriteContent")}
+                                    </Link>
                                     <button
                                       type="button"
                                       className="pbc-btn pbc-btn--ghost pbc-btn--sm"

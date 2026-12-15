@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import AssignLessonModal from "../components/content-editor/AssignLessonModal.jsx";
 import ShareContentModal from "../components/content-editor/ShareContentModal.jsx";
+import { ReadOnlyLessonResources } from "../components/content-editor/AssignedContentSnapshotViewer.jsx";
+import { freezeSnapshotItem } from "../platform/contentAssignApi.js";
 import LessonBlockNoteEditor from "../components/content-editor/LessonBlockNoteEditor.jsx";
 import LessonDocIllustration from "../components/content-editor/LessonDocIllustration.jsx";
 import {
@@ -15,6 +17,7 @@ import {
   getContentItem,
   getLesson,
   listLessonBlocks,
+  listLessonItems,
   saveContentItemDocument,
   saveLessonDocument,
   updateContentItem,
@@ -122,6 +125,7 @@ export default function LessonEditorPage() {
   const [content, setContent] = useState(null);
   const [lesson, setLesson] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
+  const [lessonResources, setLessonResources] = useState([]);
   const [editorSeed, setEditorSeed] = useState(null);
   const [title, setTitle] = useState("");
   const [loading, setLoading] = useState(true);
@@ -196,6 +200,7 @@ export default function LessonEditorPage() {
     setPreview(false);
     setEditorSeed(null);
     setEditingItem(null);
+    setLessonResources([]);
 
     const [{ content: c, error: cErr }, { profile }] = await Promise.all([
       getContent(contentId),
@@ -242,6 +247,9 @@ export default function LessonEditorPage() {
         }
       }
 
+      const { rows: resources, error: resourcesError } = await listLessonItems(lessonId);
+      if (resourcesError) setErr(t("pcContentOpenFail"));
+      else setLessonResources(resources);
       setContent(c);
       setLesson(l);
       setTitle(l.title || "");
@@ -425,6 +433,23 @@ export default function LessonEditorPage() {
           </div>
         </header>
 
+        {!editingItem && lessonResources.length > 0 ? (
+          <section className="pbc-content-level-section" aria-label={t("pcPathMaterials")}>
+            <h2>{t("pcPathMaterials")}</h2>
+            {preview ? <ReadOnlyLessonResources items={lessonResources.map(freezeSnapshotItem).filter(Boolean)} /> : (
+            <ul className="pbc-content-level-list">
+              {lessonResources.map((item) => (
+                <li key={item.id}>
+                  <Link to={`/dashboard/content/${contentId}/lessons/${item.id}`} className="pbc-content-open-row">
+                    <strong>{item.title}</strong>
+                    <span className="pbc-content-open-row__cue">{t(`pcItemType_${item.type}`)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            )}
+          </section>
+        ) : null}
         {editorSeed && editorSeed.lessonId === lessonId ? (
           <LessonBlockNoteEditor
             key={lessonId}
