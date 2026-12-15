@@ -30,5 +30,6 @@ test('study topics require literal evidence; selection is passed to generation a
   const sample={title:"Quiz",opening:"Leer",development:"Escribir",objective:"Usar for",activity:"Recorrer",closing:"Entregar",exitQuestion:"¿Qué sucede?",sampleAnswer:"Se recorren los elementos.",evidence:[]};
   assert.equal(validateDraft(JSON.stringify({...sample,testedTopics:[7]}),p).issues.length,1);
   assert.deepEqual(validateDraft(JSON.stringify({...sample,testedTopics:[1]}),p).draft.testedTopics,["for"]);
+  assert.deepEqual(validateDraft(JSON.stringify({...sample,testedTopics:[1],evidence:[{sourceId:"estudio",quote:"un texto no pedido"}]}),p).issues,[]);
   assert.ok(prepareLabRequest({parameters:{type:"assessment",topic:"Bucles"},study:{strict:true,topics:[]}}).error);
 });
