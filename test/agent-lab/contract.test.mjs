@@ -25,7 +25,7 @@ test('pilot handles disabled, invalid, and successful simulated model flow', asy
     process.env.GROQ_API_KEY='synthetic-test-key';
     assert.equal((await call({body:{message:''}})).code,400);
     const requests=[];
-    const draft='Objetivo: distinguir causas y consecuencias. Actividad: comparar fuentes. Cierre: justificar una conclusión.';
+    let draft='Objetivo: distinguir causas y consecuencias. Actividad: comparar fuentes. Cierre: justificar una conclusión.';
     let nextFinish = "stop";
     globalThis.fetch = async (url, init) => {
       assert.equal(new URL(url).hostname,'api.groq.com');
@@ -55,6 +55,16 @@ test('pilot handles disabled, invalid, and successful simulated model flow', asy
     assert.equal(partial.code,200);
     assert.equal(partial.body.truncated,true);
     assert.ok(requests[1].messages.some(x=>JSON.stringify(x).includes('450 palabras')));
+    nextFinish = 'stop';
+    draft=JSON.stringify({title:'Historia',objective:'Comprender',opening:'Leer',development:'Analizar',
+      activity:'Comparar',closing:'Revisar',exitQuestion:'¿Qué cambió?',sampleAnswer:'Hubo inflación',evidence:[{sourceId:'A',quote:'señal de desorganización'}]});
+    const form=await call({socket:{remoteAddress:'127.0.0.3'},body:{message:'Clase',parameters:{topic:'Historia',duration:50,maxWords:650},sources:[{title:'Alfonsín',text:'La inflación era señal de desorganización.'}]}});
+    assert.equal(form.code,200);
+    assert.equal(form.body.draft.title,'Historia');
+    assert.deepEqual(form.body.minutes,[5,15,20,10]);
+    assert.deepEqual(form.body.issues,[]);
+    assert.equal(form.body.sources[0].text,'La inflación era señal de desorganización.');
+    assert.equal(form.body.imageStatus,'off');
   } finally {
     globalThis.fetch = fetch;
     for(const key of ['AGENT_LAB_ENABLED','VERCEL_ENV','GROQ_API_KEY']){

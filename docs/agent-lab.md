@@ -16,3 +16,10 @@ El prototipo genera un borrador para revisar; no guarda ni publica material.
   una cuota persistente global y por docente antes de abrirlo al público.
 - Evaluar precisión histórica, claridad para la edad, utilidad de la actividad y
   evaluación alineada. Medir tiempo y tokens; distinguir pruebas simuladas de IA real.
+
+## Ficha guiada del piloto
+- Campos para tipo, idioma y opciones personalizadas; detección local de parámetros comunes desde la consigna libre.
+- Validación de extensión y tiempos. Si la ficha supera el tope no se recorta: queda pendiente una versión más breve.
+- Las fuentes se mantienen literalmente y las evidencias citadas se cotejan con ellas. La interpretación queda para revisión docente.
+- Imágenes locales (solo navegador) o candidatas CC0/PDM/CC BY/CC BY-SA de Openverse, con autor, licencia y página original. No se afirma que Openverse avale el contenido.
+- Pruebas: `node --test test/agent-lab/*.test.mjs`.

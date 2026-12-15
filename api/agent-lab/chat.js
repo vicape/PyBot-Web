@@ -1,5 +1,7 @@
 import { Agent } from "@mastra/core/agent";
 import { createGroq } from "@ai-sdk/groq";
+import { prepareLabRequest, modelBrief, DRAFT_INSTRUCTIONS, validateDraft } from "../../src/lib/agentLabDraft.js";
+import { labImages } from "../../src/lib/agentLabImages.js";
 
 const MAX_OUTPUT_TOKENS = 4200;
 const windows = new Map();
@@ -30,7 +32,9 @@ export default async function handler(req, res) {
   const key = process.env.GROQ_API_KEY;
   if (!key) return res.status(503).json({ error: "Agent Lab requiere GROQ_API_KEY en Vercel" });
   const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
-  if (!message || message.length > 2500) return res.status(400).json({ error: "Escribí una consigna de hasta 2500 caracteres" });
+  const guided = req.body?.parameters != null ? prepareLabRequest(req.body) : null;
+  if (guided?.error) return res.status(400).json({ error: guided.error });
+  if ((!guided && !message) || message.length > 2500) return res.status(400).json({ error: "Escribí una consigna de hasta 2500 caracteres" });
   const compact = req.body?.compact === true;
   const model = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
   try {
@@ -39,10 +43,10 @@ export default async function handler(req, res) {
       id: "pyclass-educational-pilot",
       maxRetries: 0,
       name: "PyClass Educational Agent",
-      instructions: "Sos el asistente docente de PyClass, una plataforma educativa para cualquier materia. Respondé en español claro, adaptado a la edad, materia y duración pedidas. Para una lección, distinguí objetivos observables, apertura, desarrollo, actividad del alumnado y cierre o evaluación. Si hay lagunas o datos inciertos, marcá qué falta verificar; no inventes hechos, citas ni fuentes. Preparás borradores: no publicás ni pedís nombres, notas u otros datos de estudiantes. Entregá primero todos los componentes solicitados y ajustá la extensión antes que omitir el cierre. " + (compact ? "Redactá una versión completa y compacta de hasta 450 palabras. No omitas la actividad ni el cierre si fueron solicitados." : "Para una sola clase, apuntá a unas 700 palabras como máximo, salvo pedido explícito de otro formato."),
+      instructions: guided ? DRAFT_INSTRUCTIONS : "Sos el asistente docente de PyClass, una plataforma educativa para cualquier materia. Respondé en español claro, adaptado a la edad, materia y duración pedidas. Para una lección, distinguí objetivos observables, apertura, desarrollo, actividad del alumnado y cierre o evaluación. Si hay lagunas o datos inciertos, marcá qué falta verificar; no inventes hechos, citas ni fuentes. Preparás borradores: no publicás ni pedís nombres, notas u otros datos de estudiantes. Entregá primero todos los componentes solicitados y ajustá la extensión antes que omitir el cierre. " + (compact ? "Redactá una versión completa y compacta de hasta 450 palabras. No omitas la actividad ni el cierre si fueron solicitados." : "Para una sola clase, apuntá a unas 700 palabras como máximo, salvo pedido explícito de otro formato."),
       model: groq(model),
     });
-    const result = await agent.generate(message, {
+    const result = await agent.generate(guided ? modelBrief(guided) : message, {
       maxSteps: 1,
       modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS },
       providerOptions: /^openai\/gpt-oss-(20|120)b$/.test(model) ? { groq: { reasoningEffort: "low" } } : undefined,
@@ -52,6 +56,12 @@ export default async function handler(req, res) {
     const usage = result.usage || null;
     const finishReason = await result.finishReason;
     const truncated = finishReason === "length" || (usage?.outputTokens ?? usage?.completionTokens ?? 0) >= MAX_OUTPUT_TOKENS;
+    if (guided) {
+      const validated = validateDraft(text, guided, truncated);
+      const pictures = validated.draft && guided.searchImage ? await labImages(guided.imageQuery) : {images:[],imageStatus:"off"};
+      return res.status(200).json({ ...validated, ...pictures, truncated, usage, sources: guided.sources,
+        minutes: guided.type === "lesson" ? guided.minutes : [], language: guided.language, type:guided.type, maxWords: guided.maxWords });
+    }
     if (!text && !truncated) {
       return res.status(502).json({ error: "No llegó una respuesta de Groq. Probá de nuevo con una consigna más breve.", retryCompact: true });
     }
