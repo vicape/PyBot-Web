@@ -39,14 +39,24 @@ export default async function handler(req, res) {
     try {
       const supplied = typeof req.body.text === "string" ? req.body.text.trim() : "";
       if (supplied) source = {text:supplied.slice(0,TEXT_LIMIT),partial:!!req.body.partial||supplied.length>TEXT_LIMIT,title:String(req.body.title||"Material adjunto").slice(0,160)};
-      else if (typeof req.body.url === "string" && req.body.url.length<=1500) source = await fetchStudyPage(req.body.url);
+      else if (typeof req.body.url === "string" && req.body.url.length<=1500) {
+        const pageStart=Number(req.body.pageStart||1),pageEnd=Number(req.body.pageEnd||0);
+        if(!Number.isSafeInteger(pageStart)||pageStart<1||!Number.isSafeInteger(pageEnd)||(pageEnd&&pageEnd<pageStart))return res.status(400).json({error:"Revisá el rango de páginas del PDF."});
+        source = await fetchStudyPage(req.body.url,{query:String(req.body.query||"").slice(0,1250),pageStart,pageEnd});
+      }
       else return res.status(400).json({error:"Agregá un enlace público o un fragmento de estudio."});
     } catch (e) {
       const fallback="No pude leer ese enlace. No necesito que lo hagas público: pegá el fragmento o adjuntá un TXT.";
-      const message = e.message?.match(/^(Usá un enlace|Ese formato|Ese documento|El enlace|El documento)/) ? e.message : fallback;
+      const message = e.message?.match(/^(Usá un enlace|Ese formato|Ese documento|El enlace|El documento|El PDF)/) ? e.message : fallback;
       return res.status(422).json({error:message});
     }
     if(source.text.length<70)return res.status(400).json({error:"Agregá un fragmento más extenso para identificar los temas."});
+    const sourceMeta={title:source.title,url:source.url,partial:source.partial,totalPages:source.totalPages};
+    if(req.body.reference===true){
+      const chunks=source.pages||source.text.match(/[\s\S]{1,1750}/g).map(text=>({text}));
+      const topics=chunks.slice(0,6).map(({text,number},i)=>({label:number?"Página PDF "+number:"Fragmento "+(i+1),evidence:text.slice(0,2400),page:number}));
+      return res.status(200).json({...sourceMeta,topics});
+    }
     try {
       const groq = createGroq({apiKey:key});
       const analyst=new Agent({id:"pyclass-study-scope",name:"PyClass study scope",maxRetries:0,model:groq(model),
@@ -54,7 +64,7 @@ export default async function handler(req, res) {
       const result=await analyst.generate(JSON.stringify({studyMaterial:source.text}),{maxSteps:1,modelSettings:{maxOutputTokens:1750},providerOptions:/^openai\/gpt-oss-(20|120)b$/.test(model)?{groq:{reasoningEffort:"low"}}:undefined,abortSignal:AbortSignal.timeout(15000)});
       const topics=checkedStudyTopics(result.text||"",source.text);
       if(!topics.length)return res.status(422).json({error:"Pude leer el material, pero no confirmé temas con evidencia. Probá con una sección más específica."});
-      return res.status(200).json({title:source.title,partial:source.partial,topics});
+      return res.status(200).json({...sourceMeta,topics:topics.map(t=>({...t,page:source.pages?.find(p=>p.text.includes(t.evidence))?.number}))});
     } catch (e) {
       if(e?.statusCode===429||e?.status===429)return res.status(429).json({error:"Se alcanzó la cuota de Groq. Probá de nuevo en unos minutos."});
       return res.status(502).json({error:"No pude analizar los temas del material."});
@@ -66,6 +76,7 @@ export default async function handler(req, res) {
   if ((!guided && !message) || message.length > 2500) return res.status(400).json({ error: "Escribí una consigna de hasta 2500 caracteres" });
   const compact = req.body?.compact === true;
   const model = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
+  const tokenLimit=guided?.lengthTarget>900?5500:MAX_OUTPUT_TOKENS;
   try {
     const groq = createGroq({ apiKey: key });
     const agent = new Agent({
@@ -77,19 +88,19 @@ export default async function handler(req, res) {
     });
     const result = await agent.generate(guided ? modelBrief(guided) : message, {
       maxSteps: 1,
-      modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS },
+      modelSettings: { maxOutputTokens: tokenLimit },
       providerOptions: /^openai\/gpt-oss-(20|120)b$/.test(model) ? { groq: { reasoningEffort: "low" } } : undefined,
       abortSignal: AbortSignal.timeout(25000),
     });
     const text = typeof result.text === "string" ? result.text.trim() : "";
     const usage = result.usage || null;
     const finishReason = await result.finishReason;
-    const truncated = finishReason === "length" || (usage?.outputTokens ?? usage?.completionTokens ?? 0) >= MAX_OUTPUT_TOKENS;
+    const truncated = finishReason === "length" || (usage?.outputTokens ?? usage?.completionTokens ?? 0) >= tokenLimit;
     if (guided) {
       const validated = validateDraft(text, guided, truncated);
       const pictures = validated.draft && guided.searchImage ? await labImages(guided.imageQuery) : {images:[],imageStatus:"off"};
       return res.status(200).json({ ...validated, ...pictures, truncated, usage, sources: guided.sources,
-        minutes: guided.type === "lesson" ? guided.minutes : [], language: guided.language, type:guided.type, maxWords: guided.maxWords });
+        minutes: guided.type === "lesson" ? guided.minutes : [], language: guided.language, type:guided.type, maxWords: guided.maxWords, lengthTarget:guided.lengthTarget, minWords:guided.minWords, studyReference:guided.reference });
     }
     if (!text && !truncated) {
       return res.status(502).json({ error: "No llegó una respuesta de Groq. Probá de nuevo con una consigna más breve.", retryCompact: true });

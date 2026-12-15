@@ -1,7 +1,7 @@
 import { lookup } from "node:dns/promises";
 import { request } from "node:https";
 import { isIP } from "node:net";
-const LIMIT=300_000;
+const TEXT_BYTES=300_000, PDF_BYTES=6_000_000;
 export const TEXT_LIMIT=8500;
 const googleDoc=/^\/document\/d\/([\w-]+)(?:\/|$)/;
 function urlOf(raw) {
@@ -53,23 +53,38 @@ async function get(u, signal) {
   return new Promise((resolve,reject)=>{
     const req=request(u,{family:4,autoSelectFamily:false,agent:false,signal,servername:u.hostname,lookup:(_host,opts,cb)=>{
       if(opts?.all)cb(null,[chosen]);else cb(null,chosen.address,4);
-    },headers:{Accept:"text/plain,text/markdown,text/html", "Accept-Encoding":"identity","User-Agent":"PyClass Agent Lab study reader"}},res=>{
+    },headers:{Accept:"application/pdf,text/plain,text/markdown,text/html", "Accept-Encoding":"identity","User-Agent":"PyClass Agent Lab study reader"}},res=>{
       const status=res.statusCode||0;
       if([301,302,303,307,308].includes(status)){res.resume();resolve({redirect:res.headers.location});return;}
       if(status!==200){res.resume();reject(new Error("El enlace no está accesible sin iniciar sesión o no devolvió material."));return;}
+      const type=res.headers["content-type"]||"";
+      const mayBePdf=/^(?:application\/(?:pdf|octet-stream))(?:;|$)/i.test(type)||/\.pdf$/i.test(u.pathname);
+      const limit=mayBePdf?PDF_BYTES:TEXT_BYTES;
       const chunks=[];let len=0;
-      res.on("data",c=>{len+=c.length;if(len>LIMIT){req.destroy(new Error("El documento es demasiado grande para el piloto. Pegá la sección que querés evaluar."));return;}chunks.push(c);});
-      res.on("error",reject);res.on("end",()=>resolve({body:Buffer.concat(chunks).toString("utf8"),type:res.headers["content-type"]||""}));
+      res.on("data",c=>{len+=c.length;if(len>limit){req.destroy(new Error("El documento es demasiado grande para el piloto. Pegá la sección que querés usar."));return;}chunks.push(c);});
+      res.on("error",reject);res.on("end",()=>resolve({body:Buffer.concat(chunks),type}));
     });req.on("error",reject);req.end();
   });
 }
-export async function fetchStudyPage(raw) {
+export async function fetchStudyPage(raw,options={}) {
   let u=normalizeStudyURL(raw);
   const signal=AbortSignal.timeout(8500);
   for(let hop=0;hop<4;hop++){
     if(u.hostname==="accounts.google.com")throw new Error("Ese documento de Google pide iniciar sesión. No cambies los permisos; podés pegar el fragmento o adjuntar un TXT.");
     const r=await get(u,signal);
-    if(!r.redirect){return {...extractStudyText(r.body||"",r.type||""),title:u.hostname};}
+    if(!r.redirect){
+      const file=r.body;
+      if(file.subarray(0,5).toString()==="%PDF-"){
+        const {readStudyPdf}=await import("./agentLabPdf.js");
+        try {
+          const pdf=await readStudyPdf(file,{...options,limit:TEXT_LIMIT});
+          let title=u.hostname;
+          try { const name=decodeURIComponent(u.pathname.split("/").at(-1)||""); if(/\.pdf$/i.test(name))title=name.slice(0,160); } catch {}
+          return {...pdf,title,url:u.href};
+        } catch(e){throw new Error(/^El PDF/.test(e.message)?e.message:"El PDF no se pudo leer. Verificá que no tenga contraseña o pegá el fragmento.");}
+      }
+      return {...extractStudyText(file.toString("utf8"),r.type||""),title:u.hostname,url:u.href};
+    }
     u=urlOf(new URL(r.redirect,u).href);
   }
   throw new Error("El enlace hizo demasiadas redirecciones. Pegá el fragmento o adjuntá el archivo.");

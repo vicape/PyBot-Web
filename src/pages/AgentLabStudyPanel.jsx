@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import { parsePyClassContent } from "../lib/agentLabStudy.js";
 
-export default function AgentLabStudyPanel({onScope, busy}) {
+export default function AgentLabStudyPanel({onScope, busy, assessment, query, suggestedUrl}) {
   const [mode,setMode]=useState("link"),[url,setUrl]=useState(""),[text,setText]=useState(""),[filename,setFilename]=useState(""),[loading,setLoading]=useState(false);
   const [result,setResult]=useState(null),[selected,setSelected]=useState([]),[strict,setStrict]=useState(true),[problem,setProblem]=useState("");
   const [units,setUnits]=useState([]),[pick,setPick]=useState(""),[pending,setPending]=useState(null);
+  const [pageStart,setPageStart]=useState(""),[pageEnd,setPageEnd]=useState("");
   const serial=useRef(0);
   function invalidate(active=true){serial.current++;setResult(null);setUnits([]);setPick("");setPending(null);setProblem("");setLoading(false);onScope({active,ready:false,topics:[],strict});}
   async function readFile(e){
@@ -14,13 +15,13 @@ export default function AgentLabStudyPanel({onScope, busy}) {
     const id=serial.current;
     try{const s=await file.text();if(id!==serial.current)return;setText(s);setFilename(file.name);}catch{setProblem("No pude leer el archivo.");}
   }
-  function publish(r,ids,limit){onScope({active:true,ready:true,topics:r.topics.filter((_,i)=>ids.includes(i)),strict:limit,title:r.title,partial:r.partial});}
+  function publish(r,ids,limit){onScope({active:true,ready:true,topics:r.topics.filter((_,i)=>ids.includes(i)),strict:assessment&&limit,title:r.title,url:r.url,partial:r.partial});}
   async function analyze(useUnit=false){
     if(loading||busy)return;
     const id=++serial.current;
     setLoading(true);setProblem("");setResult(null);onScope({active:true,ready:false,topics:[],strict});
     try{
-      let body={operation:"analyze-study"};
+      let body={operation:"analyze-study",reference:!assessment,query,pageStart,pageEnd};
       if(mode==="link"){
         const path=parsePyClassContent(url.trim(),location.hostname);
         if(path){
@@ -41,25 +42,31 @@ export default function AgentLabStudyPanel({onScope, busy}) {
   }
   function remove(){setUrl("");setText("");setFilename("");invalidate(false);}
   return <fieldset className="al-source al-study">
-    <legend>Material visto en clase</legend>
-    <p className="al-note">Pegá un enlace a una unidad o lección propia de PyClass, un documento público o un apunte web. También podés usar un archivo o pegar el texto.</p>
+    <legend>{assessment?"Material visto en clase":"Material de referencia (opcional)"}</legend>
+    <p className="al-note">Pegá el enlace público de un manual PDF o una página web, o elegí material propio de PyClass. También podés pegar texto o adjuntar un TXT o Markdown.</p>
     <label>Cómo agregar el material<select value={mode} onChange={e=>{const next=e.target.value;setMode(next);invalidate(next==="link"?!!url.trim():!!text.trim());}}>
       <option value="link">Pegar enlace</option><option value="text">Pegar texto o adjuntar archivo</option></select></label>
-    {mode==="link"?<label>Enlace del material<input type="text" inputMode="url" maxLength={1500} value={url} placeholder="https://…" onChange={e=>{setUrl(e.target.value);invalidate(!!e.target.value.trim());}}/></label>:
+    {mode==="link"?<><label>Enlace del material<input type="text" inputMode="url" maxLength={1500} value={url} placeholder="https://…" onChange={e=>{setUrl(e.target.value);invalidate(!!e.target.value.trim());}}/></label>
+      {suggestedUrl&&!url&&<button type="button" className="al-tertiary" onClick={()=>{setUrl(suggestedUrl);invalidate();}}>Usar el enlace de la consigna</button>}
+      <details><summary>Elegir páginas del PDF (opcional)</summary><div className="al-grid">
+        <label>Desde la página<input type="number" min="1" value={pageStart} onChange={e=>{setPageStart(e.target.value);invalidate(!!url.trim());}}/></label>
+        <label>Hasta la página<input type="number" min="1" value={pageEnd} onChange={e=>{setPageEnd(e.target.value);invalidate(!!url.trim());}}/></label>
+      </div></details>
+      </>:
       <><label>Archivo de estudio (TXT o Markdown)<input key={filename?"attached":"empty"} type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" onChange={readFile}/></label>
       {filename&&<p className="al-note">Archivo cargado: {filename}</p>}
       <label>Texto de estudio<textarea value={text} rows={4} onChange={e=>{setText(e.target.value);invalidate(!!e.target.value.trim());}}/></label></>}
-    <label className="al-study-check"><input type="checkbox" checked={strict} onChange={e=>{const value=e.target.checked;setStrict(value);if(result)publish(result,selected,value);}}/> Evaluar solo lo que figura en el material</label>
-    <button type="button" disabled={busy||loading||(mode==="link"?!url.trim():!text.trim())} onClick={()=>analyze(false)}>{loading?"Leyendo el material…":"Leer material y detectar temas"}</button>
+    {assessment&&<label className="al-study-check"><input type="checkbox" checked={strict} onChange={e=>{const value=e.target.checked;setStrict(value);if(result)publish(result,selected,value);}}/> Evaluar solo lo que figura en el material</label>}
+    <button type="button" disabled={busy||loading||(mode==="link"?!url.trim():!text.trim())} onClick={()=>analyze(false)}>{loading?"Leyendo el material…":assessment?"Leer material y detectar temas":"Leer material"}</button>
     {(url||text)&&<button type="button" className="al-tertiary" onClick={remove}> Quitar material</button>}
-    {units.length>0&&<><label>Unidad para evaluar<select value={pick} onChange={e=>setPick(e.target.value)}><option value="">Elegí una unidad</option>{units.map(u=><option key={u.id} value={u.id}>{u.title}</option>)}</select></label>
+    {units.length>0&&<><label>Unidad para usar<select value={pick} onChange={e=>setPick(e.target.value)}><option value="">Elegí una unidad</option>{units.map(u=><option key={u.id} value={u.id}>{u.title}</option>)}</select></label>
       <button type="button" disabled={!pick||loading||busy} onClick={()=>analyze(true)}>Leer unidad seleccionada</button></>}
     {problem&&<p role="alert" className="al-warning">{problem}</p>}
-    {result&&<section aria-label="Temas encontrados" className="al-block"><h3>Temas encontrados</h3><p className="al-note">{result.title} · Desmarcá lo que no querés evaluar. Que un tema aparezca en el apunte no significa que el alumno ya lo domine.</p>
-      {result.partial&&<p className="al-warning">Se analizó solo el comienzo del material. Elegí una sección más corta si necesitás cubrirla completa.</p>}
-      {result.topics.map((t,i)=><div key={i} className="al-original"><label className="al-study-check"><input type="checkbox" checked={selected.includes(i)} onChange={e=>{
+    {result&&<section className="al-block"><h3>{assessment?"Temas encontrados":"Material leído"}</h3><p className="al-note">{result.title}{result.totalPages?" · "+result.totalPages+" páginas":""}{assessment?" · Desmarcá lo que no querés evaluar.":""}</p>
+      {result.partial&&<p className="al-warning">Se usaron fragmentos, no todo el documento. Si falta una sección, indicá sus páginas.</p>}
+      <details open={assessment||undefined}><summary>{assessment?"Revisar temas":"Ver fragmentos y páginas"}</summary>{result.topics.map((t,i)=><div key={i} className="al-original"><label className="al-study-check"><input type="checkbox" checked={selected.includes(i)} onChange={e=>{
         const ids=e.target.checked?[...selected,i]:selected.filter(k=>k!==i);setSelected(ids);publish(result,ids,strict);
-      }}/> {t.label}</label><p className="al-note">{t.evidence}</p></div>)}
+      }}/> {t.label}{assessment&&t.page?" · pág. PDF "+t.page:""}</label><p className="al-note">{t.evidence}</p></div>)}</details>
     </section>}
     <p className="al-note">Al analizar, solo el texto de estudio se envía a Groq. No incluyas datos de alumnos. No se cambian permisos ni se guarda el material.</p>
   </fieldset>;

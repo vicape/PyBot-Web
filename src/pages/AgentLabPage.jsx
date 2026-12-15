@@ -22,7 +22,9 @@ export default function AgentLabPage() {
   const [last,setLast]=useState(null), [languageSearch,setLanguageSearch]=useState("");
   const [study,setStudy]=useState({active:false,ready:false,topics:[],strict:true});
   const effectiveType=p.type||detectParameters(notes).type;
-  useEffect(()=>{if(effectiveType!=="assessment")setStudy({active:false,ready:false,topics:[],strict:true});},[effectiveType]);
+  const suggestedUrl=notes.match(/https:\/\/[^\s<>"\]]+?\.pdf(?:[?#][^\s<>"\])]+)?/i)?.[0]||"";
+  const isAssessment=effectiveType==="assessment";
+  useEffect(()=>setStudy({active:false,ready:false,topics:[],strict:true}),[isAssessment]);
   const end=useRef(null), more=useRef(null), localUrls=useRef([]);
   useEffect(()=>()=>{localUrls.current.forEach(URL.revokeObjectURL);},[]);
   const field=(key)=>({value:p[key],onChange:e=>setP(prev=>({...prev,[key]:e.target.value}))});
@@ -43,26 +45,26 @@ export default function AgentLabPage() {
     const next=files.map((f,i)=>({id:"local-"+i+"-"+f.lastModified,src:URL.createObjectURL(f),alt:f.name,title:f.name}));
     localUrls.current.push(...next.map(x=>x.src)); setUploads(next); setError("");
   }
-  async function run(event,compact=false) {
+  async function run(event,compact=false,expand=false) {
     event.preventDefault();
     if(busy) return;
     const detected=detectParameters(notes);
     const setup=Object.fromEntries(Object.entries(p).map(([k,v])=>[k,v||detected[k]||""]));
     const duration=setup.hours===""&&setup.minutes==="" ? 50 : Number(setup.hours||0)*60+Number(setup.minutes||0);
-    if(!compact&&setup.type==="assessment"&&study.active&&(!study.ready||(study.strict&&!study.topics.length))){
-      setError("Leé el material y confirmá al menos un tema, o quitá el material para seguir sin usarlo.");return;
+    if(!compact&&!expand&&((study.active&&(!study.ready||!study.topics.length))||(!study.active&&suggestedUrl))){
+      setError("Leé el enlace en Material de referencia y dejá al menos un fragmento o tema seleccionado. Para generar sin ese material, quitá el enlace.");return;
     }
-    const data=compact ? last : {message:notes, sources, study:setup.type==="assessment"&&study.ready?{topics:study.topics,strict:study.strict}:undefined, parameters:{...setup,duration,maxWords:Number(setup.maxWords||650)},
+    const data=compact||expand ? last : {message:notes, sources, study:study.ready?study:undefined,lengthGoal:!!setup.maxWords, parameters:{...setup,duration,maxWords:Number(setup.maxWords||650)},
       localImages: setup.images==="upload" ? uploads : []};
     if(!data) return;
     setBusy(true);setError("");
-    if(!compact) {setResult(null);setHidden([]);setLast(data);}
+    if(!compact&&!expand) {setResult(null);setHidden([]);setLast(data);}
     try {
       const {localImages,...payload}=data;
-      const response=await fetch("/api/agent-lab/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,compact})});
+      const response=await fetch("/api/agent-lab/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,compact,expand})});
       const r=await response.json();
       if(!response.ok) throw new Error(r.error||"No se pudo generar la ficha.");
-      setP(setup);
+      if(!compact&&!expand)setP(setup);
       setResult({...r,localImages});
       setHidden([]);setFailedPhotos([]);
     } catch(e) {setError(e.message||"No se pudo generar la ficha.");}
@@ -102,13 +104,13 @@ export default function AgentLabPage() {
       </div>
       <label>Consigna libre<textarea placeholder="Ej.: Armame una guía de Ciencias en alemán para 15 años, sin Internet." value={notes} onChange={e=>setNotes(e.target.value)} onBlur={fillDetected} maxLength={2500} rows={3}/></label>
       <button type="button" className="al-tertiary" onClick={fillDetected}>Completar casillas desde la consigna</button>
-      {effectiveType==="assessment"&&<AgentLabStudyPanel onScope={setStudy} busy={busy}/>}
+      <AgentLabStudyPanel key={effectiveType==="assessment"?"assessment":"reference"} onScope={setStudy} busy={busy} assessment={effectiveType==="assessment"} query={p.topic+" "+notes} suggestedUrl={suggestedUrl}/>
       <details ref={more} className="al-options"><summary>Más opciones · objetivo, extensión, fuentes e imágenes</summary>
         <div className="al-grid">
           <Input label="Objetivo de aprendizaje" placeholder="¿Qué deberían poder hacer al final?" maxLength={320} {...field("objective")}/>
           <Input label="Máximo de palabras" type="number" min="80" max="1400" placeholder="650" {...field("maxWords")}/>
         </div>
-        <p className="al-note">El máximo cuenta la ficha generada, no los textos originales que agregues.</p>
+        <p className="al-note">Si indicás un máximo, el agente apunta a acercarse sin pasarse. Los textos originales no cuentan.</p>
         <h2>Fuentes del docente</h2>
         {sources.map((s,index)=><fieldset className="al-source" key={index}><legend>Fuente {String.fromCharCode(65+index)}</legend>
           <div className="al-grid">{["title","url"].map((k)=><Input key={k} label={k==="title"?"Título":"Enlace HTTPS (opcional)"} value={s[k]} maxLength={k==="title"?160:700} onChange={e=>setSources(list=>list.map((a,i)=>i===index?{...a,[k]:e.target.value}:a))}/>)}</div>
@@ -129,8 +131,8 @@ export default function AgentLabPage() {
     {result&&<article className="al-panel al-result" aria-labelledby="al-result-title">
       <header><p className="al-eyebrow">{warnings.length?"Borrador incompleto":"Borrador para revisión docente"}</p><h2 id="al-result-title" lang={language}>{result.draft?.title||"Resultado de la generación"}</h2>
       {result.draft&&<button type="button" className="al-tertiary" onClick={()=>{end.current?.focus({preventScroll:true});end.current?.scrollIntoView({block:"center"});}}>Ir al final de la respuesta</button>}
-      {result.words!=null&&<p className="al-note">{result.words} palabras generadas · máximo {result.maxWords}</p>}</header>
-      {warnings.length>0&&<div className="al-warning" role="status"><ul>{warnings.map(w=><li key={w}>{w}</li>)}</ul><button type="button" disabled={busy} onClick={e=>run(e,true)}>Generar una versión más breve</button></div>}
+      {result.words!=null&&<p className="al-note">{result.words} palabras generadas · {result.lengthTarget>0?"objetivo aproximado: "+result.lengthTarget+" · ":""}máximo {result.maxWords}</p>}</header>
+      {warnings.length>0&&<div className="al-warning" role="status"><ul>{warnings.map(w=><li key={w}>{w}</li>)}</ul>{result.tooShort?<button type="button" disabled={busy} onClick={e=>run(e,false,true)}>Ampliar al objetivo</button>:!result.draft&&<button type="button" disabled={busy} onClick={e=>run(e,true)}>Generar una versión más breve</button>}</div>}
       {result.imageStatus==="ok"&&<p className="al-note">Imágenes localizadas con Openverse; Openverse no avala esta ficha. Revisá su pertinencia y licencia antes de usarla.</p>}
       {result.imageStatus==="empty"&&<p role="status">No encontré imágenes con los permisos requeridos. La ficha queda sin imágenes de catálogo.</p>}
       {result.imageStatus==="unavailable"&&<p role="status">Openverse no pudo responder. La ficha se generó igual.</p>}
@@ -143,6 +145,9 @@ export default function AgentLabPage() {
         {block("activity",labels[2],2)}{block("closing",labels[3],3)}
         <section className="al-block"><h3>{labels[4]}</h3><p className="al-text" lang={language}>{result.draft.exitQuestion}</p>
           <h3>{labels[5]}</h3><p className="al-text" lang={language}>{result.draft.sampleAnswer}</p>
+          {result.draft.studyEvidence?.length>0&&<><h4>Material consultado</h4>
+            {result.studyReference?.url?<a href={result.studyReference.url} target="_blank" rel="noreferrer">{result.studyReference.title}</a>:<p>{result.studyReference?.title}</p>}
+            {result.draft.studyEvidence.map((e,i)=><blockquote key={i}>{e.page?"Página PDF "+e.page:e.label}: {e.quote}</blockquote>)}</>}
           {result.draft.evidence.length>0&&<><h4>Evidencia para revisar</h4>{result.draft.evidence.map((e,i)=><blockquote key={i}>Fuente {e.sourceId}: {e.quote}</blockquote>)}
           <p className="al-note">Se comprobó que los fragmentos aparecen en las fuentes; revisá su interpretación antes de usar la ficha.</p></>}
         </section>
