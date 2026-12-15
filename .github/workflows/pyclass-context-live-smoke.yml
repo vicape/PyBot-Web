@@ -1,0 +1,43 @@
+name: PyClass live non-mutating smoke
+on:
+  push:
+    branches: ['qa/pyclass-context-release-20261215']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Verify the deployed guide and connector
+        shell: bash
+        run: |
+          python3 -u - <<'PY'
+          import json, time, urllib.request, urllib.error
+          base='https://pybot-web.vercel.app'
+          p='/api/pyclass/v1/link-mcp'
+          def req(path,body=None):
+              data=None if body is None else json.dumps(body).encode()
+              r=urllib.request.Request(base+path,data,{'Accept':'application/json, text/event-stream','Content-Type':'application/json','Cache-Control':'no-cache'})
+              try:
+                  with urllib.request.urlopen(r,timeout=8) as f: return f.status,json.loads(f.read())
+              except urllib.error.HTTPError as e:
+                  return e.code,{}
+          def rpc(method,params={}):
+              return {'jsonrpc':'2.0','id':1,'method':method,'params':params}
+          for i in range(23):
+              code,g=req('/api/pyclass/v1/guide')
+              if code==200 and g.get('version')=='2026-12-15.1': break
+              time.sleep(4)
+          else: raise SystemExit('New public guide did not become reachable')
+          assert 'assignment' in g['item_types']
+          code,ping=req(p,rpc('initialize',{'protocolVersion':'2025-11-25'}))
+          assert code==200 and ping['result']['serverInfo']['name']=='pyclass-class-links'
+          code,tools=req(p,rpc('tools/list'))
+          assert code==200 and {t['name'] for t in tools['result']['tools']}=={'get_pyclass_guide','read_pyclass_lesson_context','open_pyclass_class_link','save_pyclass_class_proposal'}
+          code,r=req(p,rpc('tools/call',{'name':'open_pyclass_class_link','arguments':{'link':base+'/api/pyclass/v1/link#pcl_'+'0'*64}}))
+          assert code==200 and r['result']['structuredContent']['error']=='invalid_grant'
+          code,_=req('/api/pyclass/v1/drafts',{'title':'missing auth'})
+          assert code==401
+          print('Live guide, MCP discovery, invalid grant guard and legacy API verified; no content written.')
+          PY
