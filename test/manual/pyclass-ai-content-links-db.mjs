@@ -23,7 +23,7 @@ for (const p of (await readdir(bootstrap)).sort()) {
   catch (e) { throw new Error("Baseline migration failed: " + p + ": " + e.message); }
   loaded++;
 }
-for (const file of ["20261214225500_pyclass_ai_drafts.sql","20261215001530_pyclass_ai_content_links.sql"]) {
+for (const file of ["20261214225500_pyclass_ai_drafts.sql","20261215001530_pyclass_ai_content_links.sql","20261215002730_pyclass_ai_context.sql"]) {
   await db.exec(await readFile(new URL("../../supabase/migrations/"+file, import.meta.url), "utf8"));
 }
 const owner="10000000-0000-4000-8000-000000000011", other="10000000-0000-4000-8000-000000000012";
@@ -121,4 +121,64 @@ await db.exec("update pyclass_ai_private.content_link_grants set expires_at=now(
 await as("anon");
 await assert.rejects(rpc("redeem",[expired.code]),{code:"PT401"});
 console.log("OK: "+loaded+" baseline migrations; exact ownership, single use, fail-closed scope, idempotence, expiry, revocation, private review and append.");
+
+await db.exec("reset role");
+await db.query("update public.learning_contents set description='Sin experiencia previa',language_code='es',recommended_age_min=12,recommended_age_max=13,estimated_minutes=600 where id=$1",[target]);
+await db.query("update public.content_items set content=$1::jsonb where lesson_id=$2",
+  [JSON.stringify({document_json:[
+    {type:"heading",content:[{type:"text",text:"Bloques y Python"}]},
+    {type:"paragraph",content:[{type:"text",text:"Usamos print. Contacto: demo@school.invalid https://www.example.invalid/privado"}]},
+    {type:"image",props:{url:"https://www.example.invalid/secreto"}},
+    {type:"paragraph",content:[{type:"link",href:"https://www.example.invalid/otro",content:[{type:"text",text:"Etiqueta omitida"}]}]},
+  ],config:{private_data:"DO NOT SHARE"}}),originalLesson]);
+const foreignLesson=await x("insert into public.content_units(content_id,title) values($1,'Otra unidad') returning id v",[foreign])
+  .then(u=>x("insert into public.content_lessons(unit_id,title) values($1,'Otra lección') returning id v",[u]));
+await as("authenticated",owner);
+const legacyLink=await rpc("create",[target]);
+await as("anon");
+const legacy=await rpc("redeem_context",[legacyLink.code]);
+assert.equal(legacy.lesson_context_allowed,false);
+assert.equal(legacy.content_profile,undefined);
+await assert.rejects(rpc("lesson_context",[legacy.session,originalLesson]),{code:"PT401"});
+const added={title:"Más práctica",add_to_lessons:[{lesson_ref:originalLesson,items:[{title:"Mi primera salida",kind:"exercise",text:"Predecí qué imprime el programa."}]}]};
+await assert.rejects(rpc("submit_context",[legacy.session,JSON.stringify(added)]),{code:"PT401"});
+
+await as("authenticated",owner);
+const richLink=await rpc("create_context",[target]);
+await as("anon");
+const context=await rpc("redeem_context",[richLink.code]);
+assert.equal(context.lesson_context_allowed,true);
+assert.equal(context.content_profile.age_min,12);
+assert.equal(context.content_profile.age_max,13);
+assert.equal(context.content_profile.description,"Sin experiencia previa");
+assert.equal(context.outline[0].lessons[0].lesson_ref,originalLesson);
+const summary=await rpc("lesson_context",[context.session,originalLesson]);
+assert.match(summary.items[0].excerpt,/Bloques y Python\nUsamos print/);
+assert.match(summary.items[0].excerpt,/\[correo omitido\] \[enlace omitido\]/);
+assert.doesNotMatch(JSON.stringify(summary),/school\.invalid|example\.invalid|private_data|Etiqueta omitida/);
+await assert.rejects(rpc("lesson_context",[context.session,foreignLesson]),{code:"PT404"});
+await assert.rejects(rpc("submit_context",[context.session,JSON.stringify({...added,add_to_lessons:[{...added.add_to_lessons[0],lesson_ref:foreignLesson}]})]),{code:"PT404"});
+const addition=await rpc("submit_context",[context.session,JSON.stringify(added)]);
+assert.equal(addition.content_id,target);
+assert.equal((await rpc("submit_context",[context.session,JSON.stringify(added)])).replayed,true);
+await as("authenticated",owner);
+const enriched=await rpc("read",[target,addition.proposal_id]);
+assert.equal(enriched.add_to_lessons[0].lesson_title,"From Blocks to Code");
+await db.exec("reset role");
+assert.equal(await x("select count(*)::int v from public.content_items where lesson_id=$1",[originalLesson]),1);
+await as("authenticated",owner);
+const plus=await rpc("apply",[target,addition.proposal_id]);
+assert.equal(plus.units_added,0);
+assert.equal(plus.items_added,1);
+assert.equal((await rpc("apply",[target,addition.proposal_id])).replayed,true);
+await db.exec("reset role");
+assert.equal(await x("select count(*)::int v from public.content_items where lesson_id=$1",[originalLesson]),2);
+assert.equal(await x("select title v from public.content_lessons where id=$1",[originalLesson]),"From Blocks to Code");
+assert.equal(await x("select count(*)::int v from public.content_items where lesson_id=$1",[foreignLesson]),0);
+await as("authenticated",owner);
+await rpc("revoke",[target]);
+await as("anon");
+await assert.rejects(rpc("lesson_context",[context.session,originalLesson]),{code:"PT401"});
+console.log("OK: public guide, scoped metadata, legacy read isolation, sanitized excerpts, cross-content rejection, existing-lesson append and review.");
+
 await db.close();
