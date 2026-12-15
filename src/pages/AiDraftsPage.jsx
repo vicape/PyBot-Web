@@ -124,6 +124,7 @@ export default function AiDraftsPage() {
       <details style={{ marginTop: "1.5rem" }}>
         <summary>Conectar un asistente <span aria-label="Ayuda" title="La clave solo permite enviar borradores">ⓘ</span></summary>
         <p>Creá una clave por asistente. Vence a los 30 días y no permite leer cursos, alumnos ni notas.</p>
+        <p>Si tu asistente acepta conectores MCP con encabezados, usá <code>{`${window.location.origin}/api/pyclass/v1/mcp`}</code>. Guardá la clave en la configuración segura del asistente, no en el chat.</p>
         <form onSubmit={(event) => {
           event.preventDefault();
           void run(async () => {
