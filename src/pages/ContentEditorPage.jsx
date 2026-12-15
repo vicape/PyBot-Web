@@ -607,8 +607,6 @@ export default function ContentEditorPage() {
             <ContentAiLinkPanel
               key={content.id}
               client={supabase}
-              units={units}
-              lessonsByUnit={lessonsByUnit}
               contentId={content.id}
               title={content.title}
               canApply={content.visibility === "private" && content.status === "draft"}
