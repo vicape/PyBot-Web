@@ -1,5 +1,5 @@
 {
-  "buildCommand": "node --test test/pyclassAiDrafts.test.mjs test/pyclassAiMcp.test.mjs test/pyclassAiContentLink.test.mjs && npm install --prefix /tmp/pyclass-context-qa --ignore-scripts --no-audit --no-fund --no-save @electric-sql/pglite@0.6.3 && PGLITE_MODULE=/tmp/pyclass-context-qa/node_modules/@electric-sql/pglite/dist/index.js PYCLASS_BASELINE_MIGRATIONS=\"$PWD/supabase/migrations\" node test/manual/pyclass-ai-content-links-db.mjs && VITE_PYCLASS_AI_CLASS_LINKS=true npm run build",
+  "buildCommand": "sh test/qa-pyclass-context.sh",
   "outputDirectory": "dist",
   "framework": null,
   "rewrites": [
