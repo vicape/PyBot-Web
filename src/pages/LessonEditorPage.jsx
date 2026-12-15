@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import AssignLessonModal from "../components/content-editor/AssignLessonModal.jsx";
 import ShareContentModal from "../components/content-editor/ShareContentModal.jsx";
+import { ReadOnlyDoc } from "../components/content-editor/AssignedContentSnapshotViewer.jsx";
 import LessonBlockNoteEditor from "../components/content-editor/LessonBlockNoteEditor.jsx";
 import LessonDocIllustration from "../components/content-editor/LessonDocIllustration.jsx";
 import {
@@ -15,6 +16,7 @@ import {
   getContentItem,
   getLesson,
   listLessonBlocks,
+  listLessonItems,
   saveContentItemDocument,
   saveLessonDocument,
   updateContentItem,
@@ -122,6 +124,8 @@ export default function LessonEditorPage() {
   const [content, setContent] = useState(null);
   const [lesson, setLesson] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
+  const [lessonResources, setLessonResources] = useState([]);
+  const [showLessonDocument, setShowLessonDocument] = useState(false);
   const [editorSeed, setEditorSeed] = useState(null);
   const [title, setTitle] = useState("");
   const [loading, setLoading] = useState(true);
@@ -196,6 +200,8 @@ export default function LessonEditorPage() {
     setPreview(false);
     setEditorSeed(null);
     setEditingItem(null);
+    setLessonResources([]);
+    setShowLessonDocument(false);
 
     const [{ content: c, error: cErr }, { profile }] = await Promise.all([
       getContent(contentId),
@@ -217,14 +223,17 @@ export default function LessonEditorPage() {
 
     // Resolve as Lesson container or as content_items leaf (same URL param).
     const { lesson: l, error: lErr } = await getLesson(lessonId);
-    if (!lErr && l) {
+    if (!lErr && l && l.content_units?.content_id === contentId) {
       let documentJson = l.document_json;
+      let hasLessonText = hasSavedLessonDocument(documentJson);
       let documentVersion = l.document_version ?? 1;
+      const resourcesRequest = listLessonItems(lessonId);
 
       if (!hasSavedLessonDocument(documentJson)) {
         const { rows } = await listLessonBlocks(lessonId);
         if (rows.length > 0) {
           documentJson = legacyBlocksToDocument(rows);
+          hasLessonText = hasSavedLessonDocument(documentJson);
           const { lesson: saved, error: saveErr } = await saveLessonDocument(
             lessonId,
             documentJson,
@@ -242,6 +251,11 @@ export default function LessonEditorPage() {
         }
       }
 
+      const { rows, error: resourceError } = await resourcesRequest;
+      if (resourceError) setErr(t("pcContentOpenFail"));
+      const resources = rows ?? [];
+      setLessonResources(resources);
+      setShowLessonDocument(hasLessonText || resources.length === 0);
       setContent(c);
       setLesson(l);
       setTitle(l.title || "");
@@ -257,7 +271,7 @@ export default function LessonEditorPage() {
     }
 
     const { item, error: itemErr } = await getContentItem(lessonId);
-    if (itemErr || !item) {
+    if (itemErr || !item || item.content_lessons?.content_units?.content_id !== contentId) {
       setErr(lErr || itemErr || "Lección no encontrada.");
       setLoading(false);
       return;
@@ -425,7 +439,38 @@ export default function LessonEditorPage() {
           </div>
         </header>
 
-        {editorSeed && editorSeed.lessonId === lessonId ? (
+        {lessonResources.length > 0 && !editingItem ? (
+          <section className="pbc-content-level-section" aria-label={t("pcPathMaterials")}>
+            <h2>{t("pcPathMaterials")}</h2>
+            {lessonResources.map((item) => {
+              const body = item.content?.body || item.content?.instructions || item.content?.prompt;
+              return (
+                <article key={item.id} className="pbc-panel-card" style={{ marginBlock: "0.75rem", padding: "1rem", minWidth: 0 }}>
+                  <div className="pbc-content-reader__header-row">
+                    <h3 style={{ margin: 0, overflowWrap: "anywhere" }}>{item.title || t("pcUntitled")}</h3>
+                    <span className="pbc-type-badge">{t(`pcItemType_${item.type || "material"}`)}</span>
+                    {!preview ? (
+                      <Link to={`/dashboard/content/${contentId}/lessons/${item.id}`} className="pbc-btn pbc-btn--ghost pbc-btn--sm"
+                        aria-label={`${t("pcEdit")}: ${item.title || t("pcUntitled")}`}>{t("pcEdit")}</Link>
+                    ) : null}
+                  </div>
+                  {hasSavedLessonDocument(item.content?.document_json) ? (
+                    <ReadOnlyDoc docKey={item.id} initialContent={item.content.document_json} />
+                  ) : typeof body === "string" && body.trim() ? (
+                    <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{body}</p>
+                  ) : null}
+                </article>
+              );
+            })}
+            {!preview && !showLessonDocument ? (
+              <button type="button" className="pbc-btn pbc-btn--ghost" onClick={() => setShowLessonDocument(true)}>
+                {t("pcWriteContent")}
+              </button>
+            ) : null}
+          </section>
+        ) : null}
+
+        {editorSeed && editorSeed.lessonId === lessonId && (editingItem || showLessonDocument) ? (
           <LessonBlockNoteEditor
             key={lessonId}
             ref={editorRef}
