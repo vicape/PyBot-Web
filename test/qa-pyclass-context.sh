@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-node --test test/pyclassAiDrafts.test.mjs test/pyclassAiMcp.test.mjs test/pyclassAiContentLink.test.mjs
+node --test test/pyclassAiDrafts.test.mjs test/pyclassAiMcp.test.mjs test/pyclassAiContentLink.test.mjs test/pyclassAiPaste.test.mjs
 qa="$(mktemp -d)"
 trap 'rm -rf "$qa"' EXIT
 npm install --prefix "$qa" --ignore-scripts --no-audit --no-fund --no-save @electric-sql/pglite@0.6.3
