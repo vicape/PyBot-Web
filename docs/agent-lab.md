@@ -1,22 +1,18 @@
-# Agent Lab — implementación inicial
+# Agent Lab
 
-Laboratorio de agentes dentro de PyBot-Web, aislado de PyClass.
+Piloto docente de PyClass para cualquier materia, aislado de los cursos reales.
+La prueba inicial usa una clase de Historia sobre la década perdida en Argentina.
+El prototipo genera un borrador para revisar; no guarda ni publica material.
 
-## Arquitectura comprobada
-- El repositorio actual usa React + Vite, React Router y despliegue Vercel; no es Next.js.
-- Frontend: ruta pública `/agent-lab` sin autenticación, con chat, pruebas de clases y panel de métricas.
-- Backend: endpoint serverless `/api/agent-lab/chat`; jamás exponer `GROQ_API_KEY` en Vite ni en el navegador.
-- Agente: Mastra (TypeScript) conectado a la API oficial de Groq, sujeto a validación de compatibilidad con el runtime de Vercel.
-- Seguridad: controles de tasa por IP, protección contra abuso, topes de tokens y solicitudes, límite diario global, mensajes de error cuando se agota la cuota; nunca facturación automática.
-- Calidad: conjunto fijo de consignas educativas y rúbrica de exactitud, pertinencia curricular, claridad y utilidad; revisión humana de materiales antes de publicar.
-- Futuro: integrar login y cuotas internas por docente sin crear automáticamente cuentas gratuitas del proveedor ni intentar multiplicar sus cuotas.
-
-## Criterios de aceptación
-1. La ruta /agent-lab se abre sin login, sin exponer secretos.
-2. El backend rechaza consultas si falta la clave o se alcanza el límite.
-3. El panel muestra solicitudes y tokens efectivamente reportados por Groq.
-4. PyClass conserva sus rutas y comportamiento existentes.
-5. No se publica material directamente sin revisión docente.
-
-## Configuración pendiente
-Crear cuenta Groq y cargar `GROQ_API_KEY` como variable de entorno privada en Vercel. Nunca registrar ni enviar la clave en el frontend.
+## Probar
+- `npm ci && npm run build && node --test test/agent-lab/contract.test.mjs`. Para llamadas reales, usar solamente un entorno local
+  o una vista previa de acceso restringido, nunca la URL pública.
+- Configurar `AGENT_LAB_ENABLED=true` y `GROQ_API_KEY` solo del lado del servidor.
+  No incluir la clave en código, variables VITE ni chats. En producción el endpoint
+  permanece apagado incluso si las variables están presentes.
+- Verificar en Groq que la organización usa el plan gratuito antes de la primera
+  llamada real. No se activa facturación desde PyClass.
+- El límite en memoria por instancia es solo preventivo en el piloto. Hace falta
+  una cuota persistente global y por docente antes de abrirlo al público.
+- Evaluar precisión histórica, claridad para la edad, utilidad de la actividad y
+  evaluación alineada. Medir tiempo y tokens; distinguir pruebas simuladas de IA real.

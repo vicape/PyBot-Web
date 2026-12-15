@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import handler from '../../api/agent-lab/chat.js';
+
+function call(overrides = {}) {
+  const request = {method:'POST', headers:{host:'localhost', origin:'http://localhost'},socket:{remoteAddress:'127.0.0.1'},body:{message:'Clase de Historia sobre la década perdida'},...overrides};
+  const response = {setHeader(){},status(status){ this.code=status;return this },json(payload){this.body=payload;return this}};
+  return handler(request,response).then(()=>response);
+}
+test('pilot handles disabled, invalid, and successful simulated model flow', async () => {
+  const before = {...process.env};
+  const fetch = globalThis.fetch;
+  try {
+    process.env.AGENT_LAB_ENABLED='true';
+    process.env.VERCEL_ENV='production';
+    delete process.env.GROQ_API_KEY;
+    globalThis.fetch = async ()=>{ throw new Error('Should not make a request'); };
+    assert.equal((await call()).code,503);
+    process.env.VERCEL_ENV='preview';
+    process.env.AGENT_LAB_ENABLED='false';
+    assert.equal((await call()).code,503);
+    process.env.AGENT_LAB_ENABLED='true';
+    assert.equal((await call()).code,503);
+    assert.equal((await call({headers:{host:'localhost',origin:'invalid'}})).code,403);
+    process.env.GROQ_API_KEY='synthetic-test-key';
+    assert.equal((await call({body:{message:''}})).code,400);
+    const requests=[];
+    const draft='Objetivo: distinguir causas y consecuencias. Actividad: comparar fuentes. Cierre: justificar una conclusión.';
+    globalThis.fetch = async (url, init) => {
+      assert.equal(new URL(url).hostname,'api.groq.com');
+      const b=JSON.parse(init.body);
+      requests.push(b);
+      const base={id:'mock-1',created:1730000000,model:b.model};
+      const usage={prompt_tokens:30,completion_tokens:20,total_tokens:50};
+      if(!b.stream) return Response.json({...base,choices:[{index:0,message:{role:'assistant',content:draft},finish_reason:'stop'}],usage});
+      const frames=[
+        {...base,choices:[{index:0,delta:{role:'assistant',content:draft},finish_reason:null}]},
+        {...base,choices:[{index:0,delta:{},finish_reason:'stop'}],x_groq:{usage}},
+        {...base,choices:[],usage},
+      ];
+      return new Response(frames.map(x=>'data: '+JSON.stringify(x)+'\n\n').join('')+'data: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}});
+    };
+    const result=await call();
+    assert.equal(result.code,200,JSON.stringify(result.body));
+    assert.equal(result.body.text,draft);
+    assert.ok(result.body.usage);
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].max_completion_tokens ?? requests[0].max_tokens,2400);
+    assert.ok(requests[0].messages.some(x=>JSON.stringify(x).includes('década perdida')));
+  } finally {
+    globalThis.fetch = fetch;
+    for(const key of ['AGENT_LAB_ENABLED','VERCEL_ENV','GROQ_API_KEY']){
+      if(key in before) process.env[key]=before[key]; else delete process.env[key];
+    }
+  }
+});

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 export default function AgentLabPage() {
-  const [prompt, setPrompt] = useState("Prepará una lección completa sobre la historia de Python para estudiantes de secundaria.");
+  const [prompt, setPrompt] = useState("Prepará una clase de Historia de 50 minutos para estudiantes de 15 años sobre la década perdida en Argentina (1980–1989). Diferenciá causas y consecuencias, proponé una actividad para comparar dos fuentes e incluí una pregunta de salida.");
   const [answer, setAnswer] = useState("");
   const [usage, setUsage] = useState(null);
   const [error, setError] = useState("");
@@ -32,6 +32,6 @@ export default function AgentLabPage() {
     {error && <p role="alert" style={{ color: "crimson" }}>{error}</p>}
     {usage && <p>Tokens: entrada {usage.inputTokens ?? usage.promptTokens ?? "—"} · salida {usage.outputTokens ?? usage.completionTokens ?? "—"}</p>}
     {answer && <section aria-live="polite"><h2>Respuesta</h2><div style={{ whiteSpace: "pre-wrap" }}>{answer}</div></section>}
-    <p style={{ marginTop: 32, fontSize: 13 }}>Entorno experimental. Revisá el contenido antes de utilizarlo en clase.</p>
+    <p style={{ marginTop: 32, fontSize: 13 }}>Entorno experimental. Usá consignas ficticias, sin datos de estudiantes. Nada se guarda ni se publica en PyClass.</p>
   </main>;
 }
