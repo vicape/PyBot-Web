@@ -18,7 +18,7 @@ await db.exec(
 );
 let loaded = 0;
 for (const p of (await readdir(bootstrap)).sort()) {
-  if (!p.endsWith(".sql") || p.includes("maxplay_point5_qa_fixture") || p >= "20261214225500") continue;
+  if (!p.endsWith(".sql") || p.includes("maxplay_point5_qa_fixture") || (/^\d/.test(p) && p >= "20261214225500")) continue;
   try { await db.exec(await readFile(bootstrap + "/" + p, "utf8")); }
   catch (e) { throw new Error("Baseline migration failed: " + p + ": " + e.message); }
   loaded++;
