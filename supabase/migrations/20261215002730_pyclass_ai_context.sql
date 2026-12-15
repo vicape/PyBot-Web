@@ -130,7 +130,7 @@ grant execute on function public.pyclass_ai_content_link_redeem_context(text),
 
 -- Mixed proposals remain review-only. Target references never grant rights by themselves.
 create function pyclass_ai_private.validate_context_proposal(p jsonb)
-returns void language plpgsql immutable set search_path = '' as $
+returns void language plpgsql immutable set search_path = '' as $$
 declare g jsonb; i jsonb; n int := 0;
 begin
   if octet_length(p::text)>96000 then raise sqlstate 'PT413' using message='oversize'; end if;
@@ -166,10 +166,10 @@ begin
   if n>24 or exists(select 1 from jsonb_array_elements(p->'add_to_lessons') x group by x->>'lesson_ref' having count(*)>1)
   then raise sqlstate 'PT422' using message='add_to_lessons'; end if;
 end;
-$;
+$$;
 
 create or replace function public.pyclass_ai_content_link_read(p_content_id uuid,p_proposal_id uuid)
-returns jsonb language plpgsql stable security definer set search_path = '' as $
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare raw jsonb; enriched jsonb;
 begin
   select d.payload into raw from pyclass_ai_private.content_link_proposals d
@@ -183,10 +183,10 @@ begin
   into enriched from jsonb_array_elements(raw->'add_to_lessons') with ordinality x(value,n);
   return raw || jsonb_build_object('add_to_lessons',enriched);
 end;
-$;
+$$;
 
 create function public.pyclass_ai_content_link_submit_context(p_session text, p_proposal jsonb)
-returns jsonb language plpgsql security definer set search_path = '' as $
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare g pyclass_ai_private.content_link_grants%rowtype; d pyclass_ai_private.content_link_proposals%rowtype;
 begin
   if p_session is null or p_session !~ '^pcs_[a-f0-9]{64}
@@ -220,10 +220,10 @@ begin
   values(g.id,g.content_id,g.owner_id,p_proposal) returning * into d;
   return jsonb_build_object('proposal_id',d.id,'content_id',g.content_id,'replayed',false);
 end;
-$;
+$$;
 
 create or replace function public.pyclass_ai_content_link_apply(p_content_id uuid,p_proposal_id uuid)
-returns jsonb language plpgsql security definer set search_path = '' as $
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare uid uuid := auth.uid(); d pyclass_ai_private.content_link_proposals%rowtype;
   c public.learning_contents%rowtype; u jsonb; l jsonb; m jsonb; doc jsonb;
   unit_id uuid; lesson_id uuid; iu int; il int; im int; start_pos int; add_group jsonb; appended int := 0;
@@ -290,7 +290,7 @@ begin
   update pyclass_ai_private.content_link_proposals set applied_at=now() where id=d.id;
   return jsonb_build_object('applied',true,'replayed',false,'units_added',iu-start_pos,'items_added',appended);
 end;
-$;
+$$;
 
 
 revoke all on function public.pyclass_ai_content_link_submit_context(text,jsonb) from public,anon,authenticated;
