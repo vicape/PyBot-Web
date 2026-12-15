@@ -45,3 +45,17 @@ export function ContentOpenRow({ title, description, onOpen, meta }) {
     </button>
   );
 }
+
+
+export function UnitOrderControls({ title, index, total, busy, onMove }) {
+  const up = t("pcMoveUnitUp");
+  const down = t("pcMoveUnitDown");
+  return (
+    <div className="pbc-order-btns pbc-unit-order-controls">
+      <button type="button" className="pbc-order-btn" disabled={busy || index === 0}
+        aria-label={`${up}: ${title}`} title={up} onClick={() => onMove("up")}>↑</button>
+      <button type="button" className="pbc-order-btn" disabled={busy || index === total - 1}
+        aria-label={`${down}: ${title}`} title={down} onClick={() => onMove("down")}>↓</button>
+    </div>
+  );
+}
