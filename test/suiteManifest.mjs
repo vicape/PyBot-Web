@@ -3,6 +3,7 @@ export const TEST_SUITES = Object.freeze({
     "activityEngagement.test.mjs",
     "pyclassAiDrafts.test.mjs",
     "pyclassAiMcp.test.mjs",
+    "pyclassAiContentLink.test.mjs",
     "activityEngagementPersistence.test.mjs",
     "activityIdeSession.test.mjs",
     "activityItemProgress.test.mjs",

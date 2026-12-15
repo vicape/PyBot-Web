@@ -6,6 +6,7 @@ import ShareContentModal from "../components/content-editor/ShareContentModal.js
 import ContentMetaChips from "../components/pybotclass/content/ContentMetaChips.jsx";
 import ContentTableOfContents from "../components/pybotclass/content/ContentTableOfContents.jsx";
 import TitleTypeDialog from "../components/pybotclass/content/TitleTypeDialog.jsx";
+import ContentAiLinkPanel from "../components/content-editor/ContentAiLinkPanel.jsx";
 import PyBotClassLayout from "../components/pybotclass/layout/PyBotClassLayout.jsx";
 import { t } from "../i18n.js";
 import {
@@ -602,6 +603,16 @@ export default function ContentEditorPage() {
           <button type="button" className="pbc-btn pbc-btn--primary" onClick={openCreateUnit} disabled={busy}>
             + {t("pcNewUnit")}
           </button>
+          {import.meta.env.VITE_PYCLASS_AI_CLASS_LINKS === "true" && content.owner_id === user.id ? (
+            <ContentAiLinkPanel
+              key={content.id}
+              client={supabase}
+              contentId={content.id}
+              title={content.title}
+              canApply={content.visibility === "private" && content.status === "draft"}
+              onApplied={() => void load()}
+            />
+          ) : null}
           <button type="button" className="pbc-btn pbc-btn--ghost" onClick={() => showStructure(showFullStructure ? "unit" : "all")} disabled={busy}>
             {t(showFullStructure ? "pcPathByUnit" : "pcPathShowAll")}
           </button>
