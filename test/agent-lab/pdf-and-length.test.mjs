@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readStudyPdf} from "../../server/agentLabPdf.js";
-import {prepareLabRequest,modelBrief,validateDraft,DRAFT_FIELDS,detectParameters} from "../../src/lib/agentLabDraft.js";
+import {prepareLabRequest,modelBrief,validateDraft,expandValidatedDraft,DRAFT_FIELDS,detectParameters} from "../../src/lib/agentLabDraft.js";
 
 function pdf(pages){
   const objects=["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Count "+pages.length+" /Kids ["+pages.map((_,i)=>(4+i*2)+" 0 R").join(" ")+"] >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
@@ -42,4 +42,19 @@ test("a guide receives verified excerpts and flags invented citations",()=>{
   const validated=validateDraft(JSON.stringify({...raw,studyEvidence:[{id:1,quote:"checking the input channel"}]}),p);
   assert.equal(validated.draft.studyEvidence[0].page,22);
   assert.deepEqual(validated.issues,[]);
+});
+test("expansion preserves sections and citations, and never replaces a draft with a shorter or oversized one",()=>{
+  const p=prepareLabRequest({parameters:{type:"guide",topic:"Medición",maxWords:1400},lengthGoal:true,study:{title:"Manual",topics:[{page:15,label:"Página PDF 15",evidence:"Verificar primero la conexión del sensor."}]}});
+  const raw=Object.fromEntries(DRAFT_FIELDS.map(k=>[k,"detalle ".repeat(105)]));
+  const first=validateDraft(JSON.stringify({...raw,studyEvidence:[{id:1,quote:"conexión del sensor"}]}),p);
+  assert.equal(first.tooShort,true);
+  const result=expandValidatedDraft(JSON.stringify({additions:[
+    {section:"activity",text:"práctica ".repeat(230)},
+    {section:"development",text:"criterio ".repeat(180)},
+    {section:"closing",text:"comprobación ".repeat(450)},
+  ]}),first,p);
+  assert.ok(result.words>=1120&&result.words<=1400);
+  assert.ok(result.draft.activity.startsWith(first.draft.activity));
+  assert.deepEqual(result.draft.studyEvidence,first.draft.studyEvidence);
+  assert.equal(expandValidatedDraft("malformed",first,p),first);
 });

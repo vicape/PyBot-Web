@@ -61,11 +61,21 @@ export default function AgentLabPage() {
     if(!compact&&!expand) {setResult(null);setHidden([]);setLast(data);}
     try {
       const {localImages,...payload}=data;
-      const response=await fetch("/api/agent-lab/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,compact,expand})});
-      const r=await response.json();
-      if(!response.ok) throw new Error(r.error||"No se pudo generar la ficha.");
+      const send=async body=>{
+        const response=await fetch("/api/agent-lab/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        const r=await response.json();
+        if(!response.ok)throw new Error(r.error||"No se pudo generar la ficha.");
+        return r;
+      };
+      const base=expand?result:await send({...payload,compact});
       if(!compact&&!expand)setP(setup);
-      setResult({...r,localImages});
+      setResult({...base,localImages});
+      if(base.tooShort&&base.draft){
+        try {
+          const next=await send({...payload,expand:true,prior:base.draft});
+          if(next.words>base.words)setResult({...base,...next,localImages});
+        } catch { /* El borrador original sigue disponible para revisión. */ }
+      }
       setHidden([]);setFailedPhotos([]);
     } catch(e) {setError(e.message||"No se pudo generar la ficha.");}
     finally{setBusy(false);}

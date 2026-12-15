@@ -117,7 +117,7 @@ export function validateDraft(raw, p, truncated = false) {
   for(const e of (Array.isArray(object.studyEvidence)?object.studyEvidence.slice(0,3):[])){
     const ref=p.studyTopics[Number(e?.id)-1], quote=trim(e?.quote,160);
     if(!ref||quote.length<8||!ref.evidence.includes(quote))continue;
-    draft.studyEvidence.push({quote,page:ref.page,label:ref.label});
+    draft.studyEvidence.push({id:Number(e.id),quote,page:ref.page,label:ref.label});
   }
   if((p.type!=="assessment"||p.reference?.title)&&p.studyTopics.length&&!draft.studyEvidence.length)issues.push("No se pudo verificar que el borrador use el material de referencia.");
   const words=wordCount(DRAFT_FIELDS.map(k=>draft[k]).join(" ")+" "+draft.evidence.map(e=>e.quote).join(" "),p.language);
@@ -125,4 +125,24 @@ export function validateDraft(raw, p, truncated = false) {
   const tooShort=p.minWords>0&&words<p.minWords;
   if(tooShort)issues.push("El borrador quedó por debajo de la extensión objetivo.");
   return {draft,words,tooShort,issues:[...new Set(issues)]};
+}
+
+
+export function expandValidatedDraft(raw,original,p){
+  let data;
+  try {data=JSON.parse(raw);}catch{return original;}
+  const additions=Array.isArray(data?.additions)?data.additions.slice(0,5).flatMap(a=>{
+    const text=trim(a?.text,5500);
+    return ["development","activity","closing","sampleAnswer"].includes(a?.section)&&text?[{section:a.section,text}]:[];
+  }):[];
+  const base={...original.draft,testedTopics:original.draft.testedTopics?.map(label=>p.studyTopics.findIndex(t=>t.label===label)+1)||[]};
+  const target=p.lengthTarget||p.maxWords;
+  let best=original;
+  for(let mask=1;mask<2**additions.length;mask++){
+    const candidate={...base};
+    for(let i=0;i<additions.length;i++)if(mask&(1<<i)){const {section,text}=additions[i];candidate[section]+="\n\n"+text;}
+    const checked=validateDraft(JSON.stringify(candidate),p);
+    if(checked.draft&&checked.words>original.words&&Math.abs(checked.words-target)<Math.abs(best.words-target))best=checked;
+  }
+  return best;
 }
