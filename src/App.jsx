@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import PyBotIDE from "./PyBotIDE.jsx";
+import AgentLabPage from "./pages/AgentLabPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import EmailAuthPage, { EmailAuthLinkPage } from "./pages/EmailAuthPage.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
@@ -29,6 +30,7 @@ function AppRoutes() {
       <TelemetryBootstrap />
       <Routes>
         <Route path="/" element={<PyBotIDE />} />
+        <Route path="/agent-lab" element={<AgentLabPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/login/email" element={<EmailAuthPage />} />
         <Route path="/auth/email-confirm" element={<EmailAuthLinkPage key="signup" intent="signup" />} />
