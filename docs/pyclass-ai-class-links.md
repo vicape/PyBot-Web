@@ -16,3 +16,10 @@ Este diseño no instala un conector por pegar el enlace. En un chat que no tenga
 - El fragmento del enlace no se envía al abrir una página o vista previa. En la base se guardan hashes. Un canje da una sola sesión de hasta 20 minutos; solo se admite una propuesta, con reintento idéntico sin duplicación. Se revalida propietario y se bloquea la incorporación a contenidos compartidos o publicados. El modelo no recibe nombres de autores, entregas ni calificaciones. El enlace nuevo permite extractos didácticos acotados: no se envían blobs completos, referencias de archivos, configuración ni destinos de enlaces, y se omiten correos y URLs detectados. El permiso original de los enlaces anteriores no cambia.
 - Para deshabilitar el tráfico externo, apagar `PYCLASS_AI_CLASS_LINKS_ENABLED` y redeplegar; para bloquear acceso directo al RPC, revocar EXECUTE a anon de `pyclass_ai_content_link_redeem` y `pyclass_ai_content_link_submit`. No eliminar propuestas existentes.
 - Pruebas HTTP: `node --test test/pyclassAiContentLink.test.mjs`. Prueba de base aislada: `PYCLASS_BASELINE_MIGRATIONS=… PGLITE_MODULE=… node test/manual/pyclass-ai-content-links-db.mjs`. Verificar aparte en el chat real del proveedor antes de declarar compatibilidad.
+
+
+## Si tu chat no admite el conector
+
+En el contenido elegí **Usar cualquier IA**. Indicá qué querés crear y si va en una unidad nueva o en una lección existente. **Copiar pedido para IA** genera texto, no un enlace con permisos. Pegalo en el chat común de ChatGPT, Gemini o el que uses. Cuando recibas la respuesta, pegala en PyClass y elegí **Ver propuesta → Guardar como propuesta**. Funciona con texto común y Markdown. No instala nada, no usa claves y no permite que el chat escriba directamente.
+
+Este flujo guarda el resultado bajo la cuenta iniciada en PyClass. No publica ni edita el contenido por el solo hecho de pegar. El permiso para incorporar sigue dependiendo de que seas dueño y de que el contenido sea un borrador privado. El índice incluido en el pedido usa títulos, no respuestas de alumnos ni notas.
