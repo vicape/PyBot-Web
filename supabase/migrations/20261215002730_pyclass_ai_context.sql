@@ -143,8 +143,7 @@ begin
   if jsonb_array_length(p->'add_to_lessons') not between 1 and 8 then raise sqlstate 'PT422' using message='add_to_lessons'; end if;
   for g in select value from jsonb_array_elements(p->'add_to_lessons') loop
     perform pyclass_ai_private.check_object(g,array['lesson_ref','items'],'lesson');
-    if coalesce(g->>'lesson_ref','') !~ '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}
- then
+    if coalesce(g->>'lesson_ref','') !~ '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$' then
       raise sqlstate 'PT422' using message='lesson_ref';
     end if;
     if jsonb_typeof(g->'items') is distinct from 'array' then raise sqlstate 'PT422' using message='lesson.items'; end if;
@@ -189,8 +188,7 @@ create function public.pyclass_ai_content_link_submit_context(p_session text, p_
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare g pyclass_ai_private.content_link_grants%rowtype; d pyclass_ai_private.content_link_proposals%rowtype;
 begin
-  if p_session is null or p_session !~ '^pcs_[a-f0-9]{64}
- then raise sqlstate 'PT401' using message='invalid_session'; end if;
+  if p_session is null or p_session !~ '^pcs_[a-f0-9]{64}$' then raise sqlstate 'PT401' using message='invalid_session'; end if;
   select * into g from pyclass_ai_private.content_link_grants g0
     where g0.session_hash=sha256(convert_to(p_session,'UTF8')) and g0.session_expires_at>now()
     and g0.revoked_at is null and g0.redeemed_at is not null for update;
