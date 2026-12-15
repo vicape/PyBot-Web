@@ -60,6 +60,7 @@ test('pilot handles disabled, invalid, and successful simulated model flow', asy
       activity:'Comparar',closing:'Revisar',exitQuestion:'¿Qué cambió?',sampleAnswer:'Hubo inflación',evidence:[{sourceId:'A',quote:'señal de desorganización'}]});
     const form=await call({socket:{remoteAddress:'127.0.0.3'},body:{message:'Clase',parameters:{topic:'Historia',duration:50,maxWords:650},sources:[{title:'Alfonsín',text:'La inflación era señal de desorganización.'}]}});
     assert.equal(form.code,200);
+    assert.deepEqual(requests[2].response_format,{type:"json_object"});
     assert.equal(form.body.draft.title,'Historia');
     assert.deepEqual(form.body.minutes,[5,15,20,10]);
     assert.deepEqual(form.body.issues,[]);
