@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 export default function AgentLabPage() {
   const [prompt, setPrompt] = useState("Prepará una clase de Historia de 50 minutos para estudiantes de 15 años sobre la década perdida en Argentina (1980–1989). Diferenciá causas y consecuencias, proponé una actividad para comparar dos fuentes e incluí una pregunta de salida.");
@@ -9,6 +9,11 @@ export default function AgentLabPage() {
   const [retryCompact, setRetryCompact] = useState(false);
   const [lastPrompt, setLastPrompt] = useState("");
   const [busy, setBusy] = useState(false);
+  const answerEnd = useRef(null);
+  function goToAnswerEnd() {
+    answerEnd.current?.focus({ preventScroll: true });
+    answerEnd.current?.scrollIntoView({ block: "center" });
+  }
   async function run(event, compact = false) {
     event.preventDefault();
     if (busy) return;
@@ -27,7 +32,8 @@ export default function AgentLabPage() {
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
-  return <main style={{ maxWidth: 850, margin: "40px auto", padding: 20, fontFamily: "system-ui", lineHeight: 1.6 }}>
+  return <main aria-label="Agent Lab" tabIndex={0} className="agent-lab-scroll" style={{ height: "100%", overflowY: "auto", overflowX: "hidden" }}>
+    <div style={{ maxWidth: 850, margin: "0 auto", padding: "40px 20px 48px", fontFamily: "system-ui", lineHeight: 1.6 }}>
     <h1>Agent Lab</h1>
     <p>Laboratorio de agentes educativos de PyClass · Mastra + Groq</p>
     <form onSubmit={run}>
@@ -40,7 +46,13 @@ export default function AgentLabPage() {
     {usage && <p>Tokens: entrada {usage.inputTokens ?? usage.promptTokens ?? "—"} · salida {usage.outputTokens ?? usage.completionTokens ?? "—"}</p>}
     {incomplete && <p role="status" style={{color:"#92400e"}}>La respuesta alcanzó el límite. {answer ? "Lo que ves es un borrador incompleto." : "No llegó a generar el borrador."}</p>}
     {(incomplete || retryCompact) && <button type="button" disabled={busy} onClick={event => run(event, true)}>Generar una versión más breve</button>}
-    {answer && <section aria-live="polite"><h2>{incomplete ? "Respuesta parcial" : "Respuesta"}</h2><div style={{ whiteSpace: "pre-wrap" }}>{answer}</div></section>}
+    {answer && <section aria-labelledby="agent-lab-answer-title" aria-live="polite">
+      <h2 id="agent-lab-answer-title">{incomplete ? "Respuesta parcial" : "Respuesta"}</h2>
+      <button type="button" onClick={goToAnswerEnd}>Ir al final de la respuesta</button>
+      <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 16 }}>{answer}</div>
+      <p ref={answerEnd} tabIndex={-1} style={{ fontSize: 13 }}>{incomplete ? "Fin del texto parcial" : "Fin de la respuesta"}</p>
+    </section>}
     <p style={{ marginTop: 32, fontSize: 13 }}>Entorno experimental. Usá consignas ficticias, sin datos de estudiantes. Nada se guarda ni se publica en PyClass.</p>
+    </div>
   </main>;
 }
