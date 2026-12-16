@@ -1,3 +1,6 @@
+import {signedMaterialAgentLabClient} from "../../platform/materialAgentLabClient.js";
+import {showMaterialAgentLab} from "../../platform/materialAgentLabVisibility.js";
+import MaterialAgentLab from "./MaterialAgentLab.jsx";
 import { materialAiText as t } from "./materialAiText.js";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
@@ -16,7 +19,7 @@ function message(error) {
   return t(messages[error?.message] || messages[error?.code] || "GenericError");
 }
 
-export default function ContentAiLinkPanel({ client, contentId, title, canApply, onApplied }) {
+export default function ContentAiLinkPanel({ client, contentId, title, canApply, onApplied, agentLabGateway }) {
   const labelId = useId();
   const panel = useRef(null);
   const inFlight = useRef(false);
@@ -30,6 +33,20 @@ export default function ContentAiLinkPanel({ client, contentId, title, canApply,
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);
   const [confirmApply, setConfirmApply] = useState(false);
+  const [readyAgentLab, setReadyAgentLab] = useState(null);
+  const labFlag = import.meta.env.VITE_PYCLASS_MATERIAL_AGENT_LAB;
+  useEffect(() => {
+    if (agentLabGateway || labFlag !== "true" || !canApply || !client?.auth) return;
+    let current = true;
+    const gateway = signedMaterialAgentLabClient(client);
+    gateway.available(contentId).then(result => {
+      if (current && showMaterialAgentLab({flag:labFlag,ready:result.status==="ready",owns:true,privateDraft:canApply})) {
+        setReadyAgentLab({contentId,gateway});
+      }
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [agentLabGateway,canApply,client,contentId,labFlag]);
+  const labGateway = agentLabGateway || (labFlag==="true" && readyAgentLab?.contentId===contentId ? readyAgentLab.gateway : null);
   const refresh = useCallback(async () => {
     const request = ++listRequest.current;
     setListStatus("loading");
@@ -131,6 +148,7 @@ export default function ContentAiLinkPanel({ client, contentId, title, canApply,
         {" "}
         <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={revoke} disabled={busy}>{t("Revoke")}</button>
       </div>
+      {canApply && labGateway ? <MaterialAgentLab key={contentId} gateway={labGateway} contentId={contentId} title={title} onSaved={refresh} /> : null}
       <h2>{t("Proposals")}</h2>
       <p>{t("ApplyHelp")}</p>
       <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm"
