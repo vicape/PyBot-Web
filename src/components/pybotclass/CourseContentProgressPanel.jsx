@@ -24,7 +24,7 @@ import {
  * Teacher overview: Progress · Active time · Performance (Point 6).
  * Drill-down: activity → student → unit/lesson/item.
  */
-export default function CourseContentProgressPanel({ courseId, courseTitle }) {
+export default function CourseContentProgressPanel({ courseId, courseTitle, allowMatrixExport = false }) {
   const [overview, setOverview] = useState(null);
   const [consultedAt, setConsultedAt] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -215,7 +215,11 @@ export default function CourseContentProgressPanel({ courseId, courseTitle }) {
       ) : null}
 
       <CourseActivityProgressMatrix
-        courseId={courseId} activities={activities} students={students} progressRows={overview?.progress}
+        courseId={courseId} courseTitle={courseTitle} consultedAt={consultedAt}
+        verifiedOverview={allowMatrixExport && overview?.ok === true && overview.course_id === courseId
+          && !overview.missingLearningStatusRpc && Array.isArray(overview.activities) && Array.isArray(overview.students)
+          && Array.isArray(overview.progress)}
+        activities={activities} students={students} progressRows={overview?.progress}
         onOpenDetail={(id, studentId) => {
           if (selectedActivity?.id === id && drillStudent?.student.user_id === studentId) {
             detailHeading.current?.focus();

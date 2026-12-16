@@ -11,6 +11,7 @@ export const TEST_SUITES = Object.freeze({
     "assignedProgressMetrics.test.mjs",
     "assignedProgressCsv.test.mjs",
     "assignedProgressMatrix.test.mjs",
+    "assignedMatrixCsv.test.mjs",
     "studentAssignedProgress.test.mjs",
     "courseSubmissionTimeline.test.mjs",
     "assessmentCoverage.test.mjs",

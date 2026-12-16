@@ -796,7 +796,8 @@ export default function CourseActivitiesTab({
         </PbcFormPanel>
       ) : null}
 
-      <CourseContentProgressPanel key={courseId} courseId={courseId} courseTitle={courseTitle} />
+      <CourseContentProgressPanel key={courseId} courseId={courseId} courseTitle={courseTitle}
+        allowMatrixExport={mode === COURSE_ACCESS_MODES.TEACHING} />
     </>
   );
 }
