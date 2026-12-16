@@ -1,4 +1,5 @@
 import { getSupabase } from "../supabaseClient.js";
+import { decideOwnDeadlineReminder, summarizeOwnDeadlineReminders } from "./ownDeadlineReminders.js";
 import { canStudentSubmit, deriveProcessStatus, deriveSubmissionWindow, PROCESS_STATUS } from "./submissionWorkflow.js";
 
 const countComplete=(result,limit)=>!result?.error&&Array.isArray(result?.data)&&
@@ -19,7 +20,7 @@ export function deriveStudentCourseWorkspace(activities, submissions, reopens, {
     if (!latest.has(row.activity_id)||latest.get(row.activity_id).version<row.version) latest.set(row.activity_id,row);
   }
   let awaiting=0, evaluated=0, closedWithoutDelivery=0;
-  const actionable=[],recent=[],reportRows=[];
+  const actionable=[],recent=[],reportRows=[],reminders=[];
   for (const activity of activities) {
     const kind=activity.activity_kind;
     const due=date(activity.due_at);
@@ -33,6 +34,8 @@ export function deriveStudentCourseWorkspace(activities, submissions, reopens, {
     if (isEvaluated) evaluated++;
     if (submitted?.status==="submitted") awaiting++;
     const reopenActive=active.has(activity.id);
+    const reminder=decideOwnDeadlineReminder(activity,{submission:submitted,reopenActive,now});
+    if(reminder)reminders.push(reminder);
     const windowStatus=deriveSubmissionWindow({closeAt:activity.submission_close_at,reopenActive,now});
     const processStatus=deriveProcessStatus({status:submitted?.status,version:submitted?.version,hasSubmission:Boolean(submitted)});
     let reportStatus="unavailable";
@@ -57,7 +60,8 @@ export function deriveStudentCourseWorkspace(activities, submissions, reopens, {
   actionable.sort((a,b)=>Number(b.needsRevision)-Number(a.needsRevision)||dueOrder(a,b));
   recent.sort((a,b)=>b.at-a.at);
   return {assigned:activities.length,actionable:actionable.length,awaiting,evaluated,closedWithoutDelivery,
-    next:actionable[0]||null,recent:recent.slice(0,5),reportRows,consultedAt:new Date(now).toISOString()};
+    next:actionable[0]||null,recent:recent.slice(0,5),reportRows,consultedAt:new Date(now).toISOString(),
+    deadlineReminders:summarizeOwnDeadlineReminders(reminders)};
 }
 
 /** A fixed number of course-scoped queries, never a request for each activity. */

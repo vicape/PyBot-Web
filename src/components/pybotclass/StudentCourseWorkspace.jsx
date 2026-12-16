@@ -5,6 +5,33 @@ import { downloadAssignedProgressCsv } from "../../platform/assignedProgressCsv.
 import { formatDateTime } from "./pyclassI18n.js";
 import { PbcAlert,PbcList,PbcListItem,PbcSection,PbcStatGrid } from "./PyBotClassUi.jsx";
 
+const DEADLINE_LABEL = {
+  closed: "pcStudentDeadlineClosed", overdue: "pcStudentDeadlinePassed",
+  close_soon: "pcStudentDeadlineCloseSoon", due_soon: "pcStudentDeadlineDueSoon",
+};
+
+function DeadlineReminders({ reminders }) {
+  if (!reminders?.shown.length) return null;
+  return (
+    <section aria-label={t("pcStudentDeadlineTitle")} className="pbc-stack pbc-student-deadline-reminders">
+      <h3 className="pbc-section__title">{t("pcStudentDeadlineTitle")}</h3>
+      <p className="pbc-muted">{t("pcStudentDeadlineScope").replace("{shown}", String(reminders.shown.length)).replace("{total}", String(reminders.total))}</p>
+      <PbcList>
+        {reminders.shown.map(row => <PbcListItem key={row.id} title={row.title}
+          badges={<span className="pbc-pill pbc-pill--muted">{t(DEADLINE_LABEL[row.type])}</span>}
+          meta={<>
+            {row.dueAt ? <>{t("pcDuePrefix")}: <time dateTime={row.dueAt}>{formatDateTime(row.dueAt)}</time></> : null}
+            {row.dueAt && row.closeAt ? " · " : null}
+            {row.closeAt ? <>{t("pcClosePrefix")}: <time dateTime={row.closeAt}>{formatDateTime(row.closeAt)}</time></> : null}
+          </>}
+          actions={<Link className="pbc-btn pbc-btn--ghost pbc-btn--sm"
+            to={`/actividad/${encodeURIComponent(row.id)}`}>{t("pcStudentWorkspaceOpen")}</Link>}
+        />)}
+      </PbcList>
+    </section>
+  );
+}
+
 export default function StudentCourseWorkspace({ title, workspace, courseTitle, onGoActivities }) {
   const download=()=>{
     const now=new Date();
@@ -26,6 +53,7 @@ export default function StudentCourseWorkspace({ title, workspace, courseTitle, 
           {t(workspace.next.needsRevision?"pcStudentWorkspaceReview":"pcStudentWorkspaceOpen")}
         </Link>
       </div> : null}
+      <DeadlineReminders reminders={workspace.deadlineReminders} />
       {workspace.closedWithoutDelivery>0 ? <p className="pbc-muted">{t("pcStudentWorkspaceClosed")}: {workspace.closedWithoutDelivery}</p> : null}
       {workspace.recent.length ? <div className="pbc-stack">
         <h3 className="pbc-section__title">{t("pcStudentWorkspaceRecent")}</h3>
