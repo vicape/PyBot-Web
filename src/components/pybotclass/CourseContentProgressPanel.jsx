@@ -7,6 +7,7 @@ import AssignedProgressByType from "./AssignedProgressByType.jsx";
 import { Link } from "react-router-dom";
 import { fetchActivityProgressAudience, selectActivityProgressStudents } from "../../platform/activityAudience.js";
 import { buildAssignedProgressCsv, downloadAssignedProgressCsv } from "../../platform/assignedProgressCsv.js";
+import { buildTeacherActivityTimeCsv, deriveTeacherActivityTimes, formatTeacherActivityTime } from "../../platform/teacherActivityTimeCsv.js";
 import { deriveAssignedProgressMetrics } from "../../platform/assignedProgressMetrics.js";
 import { listSnapshotItems } from "../../platform/activityItemProgress.js";
 import {
@@ -109,6 +110,19 @@ export default function CourseContentProgressPanel({ courseId, courseTitle, allo
     });
   }, [selectedActivity, students, overview, audience, audienceAvailable]);
 
+  const timeRows=useMemo(()=>deriveTeacherActivityTimes({
+    overview, activity:selectedActivity, students:studentSummaries.map(s=>s.student),
+    audience, courseId, teacher:allowTeacherTools,
+  }),[overview,selectedActivity,studentSummaries,audience,courseId,allowTeacherTools]);
+  const timeByStudent=useMemo(()=>new Map((timeRows || []).map(row=>[row.studentId,row])),[timeRows]);
+  const canExportTime=Boolean(consultedAt && timeRows?.some(row=>row.state==="recorded"));
+  function downloadTime() {
+    if(!canExportTime)return;
+    const now=new Date();
+    downloadAssignedProgressCsv(buildTeacherActivityTimeCsv({
+      rows:timeRows,courseTitle,activityTitle:selectedActivity.title,consultedAt,generatedAt:now,
+    }),now,"pyclass-tiempo-activo-actividad");
+  }
   const drillStudent = studentSummaries.find((s) => s.student.user_id === selectedStudentId);
   useEffect(() => {
     const target = matrixDetail.current;
@@ -221,6 +235,10 @@ export default function CourseContentProgressPanel({ courseId, courseTitle, allo
         </p>
       ) : null}
 
+      {canExportTime ? <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={downloadTime}>
+        Descargar tiempo activo (CSV)
+      </button> : null}
+
       {step ? <details className="pbc-teacher-review-step">
         <summary>Qué revisar en esta actividad</summary>
         {step.state === "verified" ? <div className="pbc-stack">
@@ -285,7 +303,7 @@ export default function CourseContentProgressPanel({ courseId, courseTitle, allo
                     ? "—"
                     : `${formatProgressDisplay(learning.content.progress)} (${learning.content.progress.completed}/${learning.content.progress.total})`}
                 </td>
-                <td>{formatEngagementDisplay(learning.content.engagement)}</td>
+                <td>{allowTeacherTools?formatTeacherActivityTime(timeByStudent.get(student.user_id)):formatEngagementDisplay(learning.content.engagement)}</td>
                 <td>{formatPerformanceDisplay(learning.content.performance)}</td>
                 <td>
                   <button
@@ -317,7 +335,7 @@ export default function CourseContentProgressPanel({ courseId, courseTitle, allo
             </button>
           </h3>
           <p className="auth-card__muted" style={{ marginTop: 0 }}>
-            Tiempo activo {formatEngagementDisplay(drillStudent.learning.content.engagement)}
+            Tiempo activo {allowTeacherTools?formatTeacherActivityTime(timeByStudent.get(drillStudent.student.user_id)):formatEngagementDisplay(drillStudent.learning.content.engagement)}
           </p>
           <AssessmentCoverageSummary result={assessmentCoverage} />
           {assignedMetrics ? (
