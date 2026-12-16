@@ -15,7 +15,7 @@ export function spreadsheetCell(value) {
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
-function studentLabel(student, index) {
+export function studentLabel(student, index) {
   const name = typeof student?.name === "string" ? student.name.trim() : "";
   const emailPrefix = typeof student?.email === "string" ? student.email.trim().split("@")[0] : "";
   const syntheticLabel = `Alumno ${index + 1}`;
