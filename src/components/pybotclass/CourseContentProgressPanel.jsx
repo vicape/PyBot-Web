@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import CourseActivityProgressMatrix from "./CourseActivityProgressMatrix.jsx";
 import AssignedProgressByType from "./AssignedProgressByType.jsx";
 import { Link } from "react-router-dom";
 import { fetchActivityProgressAudience, selectActivityProgressStudents } from "../../platform/activityAudience.js";
@@ -29,6 +30,8 @@ export default function CourseContentProgressPanel({ courseId, courseTitle }) {
   const [selectedActivityId, setSelectedActivityId] = useState("");
   const [audienceResult, setAudienceResult] = useState(null);
   const [selectedStudentId, setSelectedStudentId] = useState("");
+  const detailHeading = useRef(null);
+  const matrixDetail = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,6 +107,13 @@ export default function CourseContentProgressPanel({ courseId, courseTitle }) {
   }, [selectedActivity, students, overview, audience, audienceAvailable]);
 
   const drillStudent = studentSummaries.find((s) => s.student.user_id === selectedStudentId);
+  useEffect(() => {
+    const target = matrixDetail.current;
+    if (target && target.id === selectedActivity?.id && target.studentId === drillStudent?.student.user_id) {
+      detailHeading.current?.focus();
+      matrixDetail.current = null;
+    }
+  }, [selectedActivity, drillStudent]);
   const assignedMetrics = useMemo(() => drillStudent
     ? deriveAssignedProgressMetrics(listSnapshotItems(selectedActivity.content_snapshot), drillStudent.learning.items)
     : null, [drillStudent, selectedActivity]);
@@ -153,6 +163,7 @@ export default function CourseContentProgressPanel({ courseId, courseTitle }) {
             className="auth-org-input auth-org-input--block"
             value={selectedActivity?.id || ""}
             onChange={(e) => {
+              matrixDetail.current = null;
               setSelectedActivityId(e.target.value);
               setSelectedStudentId("");
             }}
@@ -195,6 +206,19 @@ export default function CourseContentProgressPanel({ courseId, courseTitle }) {
           )}
         </p>
       ) : null}
+
+      <CourseActivityProgressMatrix
+        courseId={courseId} activities={activities} students={students} progressRows={overview?.progress}
+        onOpenDetail={(id, studentId) => {
+          if (selectedActivity?.id === id && drillStudent?.student.user_id === studentId) {
+            detailHeading.current?.focus();
+            return;
+          }
+          matrixDetail.current = { id, studentId };
+          setSelectedActivityId(id);
+          setSelectedStudentId(studentId);
+        }}
+      />
 
       {!audience ? (
         <p className="auth-card__muted" role="status">Comprobando a quiénes se asignó…</p>
@@ -243,7 +267,7 @@ export default function CourseContentProgressPanel({ courseId, courseTitle }) {
 
       {drillStudent ? (
         <div className="pbc-stack" style={{ marginTop: "1rem" }}>
-          <h3 className="pbc-section__title">
+          <h3 className="pbc-section__title" ref={detailHeading} tabIndex={-1}>
             Detalle: {drillStudent.student.name}
             <button
               type="button"
