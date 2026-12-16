@@ -7351,3 +7351,8 @@
   outline: 2px solid var(--pbc-accent, #2563eb);
   outline-offset: 2px;
 }
+
+.pbc-submission-timeline { margin-block-start: 0.85rem; overflow-wrap: anywhere; }
+.pbc-submission-timeline__list { display: grid; gap: 0.7rem; padding-inline-start: 1.4rem; margin: 0; }
+.pbc-submission-timeline__list p { margin-block: 0.2rem; }
+.pbc-submission-timeline__feedback { white-space: pre-wrap; }

@@ -1,5 +1,6 @@
 import { t } from "../../i18n.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import CourseSubmissionTimeline from "./CourseSubmissionTimeline.jsx";
 import { Link } from "react-router-dom";
 import { fetchCourseSubmissionOverview } from "../../platform/pybotClassApi.js";
 import { reopenSubmissionForStudent } from "../../platform/activitySubmissions.js";
@@ -47,6 +48,9 @@ export default function CourseSubmissionsTab({ courseId }) {
   const [filter, setFilter] = useState("todas");
   const [busyId, setBusyId] = useState("");
   const [actionMsg, setActionMsg] = useState("");
+  const [history, setHistory] = useState(null);
+  const historyTrigger = useRef(null);
+  const selectedHistory = history?.courseId === courseId ? history.row : null;
 
   const load = async () => {
     setLoading(true);
@@ -82,6 +86,11 @@ export default function CourseSubmissionsTab({ courseId }) {
     return enriched.filter((r) => r.derivedStatus === filter);
   }, [enriched, filter]);
 
+  function closeHistory() {
+    setHistory(null);
+    historyTrigger.current?.focus();
+  }
+
   const onReopenRow = async (r) => {
     const key = `${r.activity_id}:${r.student_user_id}`;
     setBusyId(key);
@@ -102,7 +111,7 @@ export default function CourseSubmissionsTab({ courseId }) {
   return (
     <PbcSection title={t("pcCourseSubmissions")} description={`${filtered.length} ${t("pcRowsCurrentFilter")}`}>
       {actionMsg ? <PbcAlert variant="info">{actionMsg}</PbcAlert> : null}
-      <PbcSubTabs tabs={localizeInboxFilters(INBOX_FILTERS)} active={filter} onChange={setFilter} />
+      <PbcSubTabs tabs={localizeInboxFilters(INBOX_FILTERS)} active={filter} onChange={(value)=>{setFilter(value);setHistory(null);}} />
 
       {filtered.length === 0 ? (
         <p className="pbc-muted">{t("pcNoSubmissionsFilter")}</p>
@@ -161,6 +170,15 @@ export default function CourseSubmissionsTab({ courseId }) {
                             {t("pcOpen")}
                           </Link>
                         )}
+                        {r.submission_id ? (
+                          <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm"
+                            onClick={(event) => {
+                              historyTrigger.current=event.currentTarget;
+                              setHistory({courseId,row:r});
+                            }}>
+                            {t("pcCourseTimelineAction")}
+                          </button>
+                        ) : null}
                         {showReopen ? (
                           <button
                             type="button"
@@ -180,6 +198,12 @@ export default function CourseSubmissionsTab({ courseId }) {
           </table>
         </div>
       )}
+      {selectedHistory ? (
+        <CourseSubmissionTimeline key={`${selectedHistory.activity_id}:${selectedHistory.student_user_id}`}
+          activityId={selectedHistory.activity_id} studentId={selectedHistory.student_user_id}
+          activityTitle={selectedHistory.activity_title} studentName={selectedHistory.student_name}
+          onClose={closeHistory} />
+      ) : null}
     </PbcSection>
   );
 }
