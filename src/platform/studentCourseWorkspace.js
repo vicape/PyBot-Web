@@ -61,6 +61,7 @@ export function deriveStudentCourseWorkspace(activities, submissions, reopens, {
   recent.sort((a,b)=>b.at-a.at);
   return {assigned:activities.length,actionable:actionable.length,awaiting,evaluated,closedWithoutDelivery,
     next:actionable[0]||null,recent:recent.slice(0,5),reportRows,consultedAt:new Date(now).toISOString(),
+    scope:{courseId,userId},timeActivities:activities.map(({id,title})=>({id,title})).sort((a,b)=>a.title.localeCompare(b.title)),
     deadlineReminders:summarizeOwnDeadlineReminders(reminders)};
 }
 

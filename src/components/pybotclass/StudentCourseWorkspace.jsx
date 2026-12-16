@@ -1,3 +1,4 @@
+import StudentActivityTime from "./StudentActivityTime.jsx";
 import { Link } from "react-router-dom";
 import { getLang,t } from "../../i18n.js";
 import { buildStudentCourseCsv } from "../../platform/studentCourseCsv.js";
@@ -54,6 +55,7 @@ export default function StudentCourseWorkspace({ title, workspace, courseTitle, 
         </Link>
       </div> : null}
       <DeadlineReminders reminders={workspace.deadlineReminders} />
+      {workspace.timeActivities?.length ? <StudentActivityTime key={workspace.scope.courseId+":"+workspace.scope.userId+":"+workspace.consultedAt} workspace={workspace} /> : null}
       {workspace.closedWithoutDelivery>0 ? <p className="pbc-muted">{t("pcStudentWorkspaceClosed")}: {workspace.closedWithoutDelivery}</p> : null}
       {workspace.recent.length ? <div className="pbc-stack">
         <h3 className="pbc-section__title">{t("pcStudentWorkspaceRecent")}</h3>
