@@ -1,0 +1,9 @@
+# Atomic trusted text assignment (local only)
+
+This pilot extends qa/course-plan/plan.sql. Run the disposable PostgreSQL/GoTrue/PostgREST harness per that README, copying **qa/atomic-reading/run-local.mjs** into the temporary cluster instead. It loads both SQL files; install neither in a hosted database.
+
+An explicit course teacher selects owned material item IDs and publishes a version. Assigning a reading takes IDs only plus the comparison version; the server obtains the title, curriculum identity, payload and reading revision itself. It locks the current plan and the relevant ownership/membership rows, writes the snapshot, recipients and immutable binding together, and uses the exact same SQL payload hash to publish and assign. The older general-purpose lab RPC that accepted JSON revision IDs is not available to logged-in clients in this version.
+
+The tested semantic unit is one plain-text reading, not its whole lesson. A v3 lesson-shaped assignment renders the single embedded item. It intentionally excludes links, documents and unknown configuration; those require explicit versioned capture. It also intentionally requires named students (no ambiguous conversion to course-wide), and does not rewrite any existing assignments, actual learner progress or grading. SQL uses the one documented server hash; the separate JS projection experiment is not a wire format.
+
+Gates before any pilot outside the lab: idempotent retries, an explicit teacher selection/confirmation flow, supported curriculum formats and attachment versions, roles beyond the explicit course teacher if needed, preventing bypass/replacement via other write paths, lifecycle/deletion policy and rollback path, real browser flow using synthetic accounts, safe versions/migration review. The existing production assignment workflow remains untouched.
