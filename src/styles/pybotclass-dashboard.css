@@ -7321,3 +7321,33 @@
   block-size: 100%;
   background: var(--pbc-accent, #2563eb);
 }
+
+.pbc-activity-matrix { margin-block: 0.75rem; }
+.pbc-activity-matrix > summary { cursor: pointer; font-weight: 600; }
+.pbc-activity-matrix__columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.pbc-activity-matrix__table caption {
+  text-align: start;
+  font-size: 0.9rem;
+  padding: 0.4rem;
+}
+.pbc-activity-matrix__table th { text-align: start; }
+.pbc-activity-matrix__table td { white-space: nowrap; }
+.pbc-activity-matrix,
+.pbc-activity-matrix > .pbc-stack { min-inline-size: 0; max-inline-size: 100%; }
+.pbc-activity-matrix__scroll {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+.pbc-activity-matrix__scroll:focus-visible {
+  outline: 2px solid var(--pbc-accent, #2563eb);
+  outline-offset: 2px;
+}
