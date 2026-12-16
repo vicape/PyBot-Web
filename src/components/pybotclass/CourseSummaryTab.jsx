@@ -1,9 +1,8 @@
 import { t } from "../../i18n.js";
 import { useEffect, useState } from "react";
-import {
-  fetchPybotclassCourseSummary,
-  fetchPybotclassStudentSummary,
-} from "../../platform/pybotClassApi.js";
+import { fetchPybotclassCourseSummary } from "../../platform/pybotClassApi.js";
+import { fetchStudentCourseWorkspace } from "../../platform/studentCourseWorkspace.js";
+import StudentCourseWorkspace from "./StudentCourseWorkspace.jsx";
 import { COURSE_ACCESS_MODES } from "../../platform/courseRole.js";
 import {
   resolveCourseNextStep,
@@ -22,6 +21,8 @@ import {
 export default function CourseSummaryTab({
   courseId,
   mode,
+  studentUserId,
+  onGoActivities,
   onGoSubmissions,
   onGoStudents,
   onGoCreateActivity,
@@ -42,11 +43,14 @@ export default function CourseSummaryTab({
       }
       setLoading(true);
       setErr("");
-      const fn =
-        mode === COURSE_ACCESS_MODES.STUDYING
-          ? fetchPybotclassStudentSummary
-          : fetchPybotclassCourseSummary;
-      const { summary: data, error } = await fn(courseId);
+      if (mode === COURSE_ACCESS_MODES.STUDYING) {
+        const { workspace } = studentUserId ? await fetchStudentCourseWorkspace(courseId, studentUserId) : {workspace:null};
+        if (cancelled) return;
+        setSummary({studentUserId,courseId,workspace});
+        setLoading(false);
+        return;
+      }
+      const { summary: data, error } = await fetchPybotclassCourseSummary(courseId);
       if (cancelled) return;
       if (error) setErr(error);
       else setSummary(data);
@@ -55,7 +59,7 @@ export default function CourseSummaryTab({
     return () => {
       cancelled = true;
     };
-  }, [courseId, mode]);
+  }, [courseId, mode, studentUserId]);
 
   if (mode === COURSE_ACCESS_MODES.NONE || !mode) {
     return <PbcEmpty title={t("pcNoCourseAccess")} />;
@@ -65,35 +69,8 @@ export default function CourseSummaryTab({
   if (err) return <PbcAlert variant="error">{err}</PbcAlert>;
 
   if (mode === COURSE_ACCESS_MODES.STUDYING) {
-    return (
-      <PbcSection title={t("pcYourProgress")}>
-        <PbcStatGrid
-          items={[
-            { label: t("pcPending"), value: summary?.pending_count ?? 0, warn: true },
-            { label: t("pcWaitingGrade"), value: summary?.waiting_grade_count ?? 0 },
-          ]}
-        />
-        {(summary?.graded_recent || []).length > 0 ? (
-          <div className="pbc-stack">
-            <h3 className="pbc-section__title">{t("pcRecentlyGraded")}</h3>
-            <PbcList>
-              {(summary.graded_recent || []).map((a) => (
-                <PbcListItem
-                  key={a.activity_id}
-                  title={a.title}
-                  meta={a.feedback || undefined}
-                  badges={
-                    <span className="pbc-pill pbc-pill--ok">
-                      {t("pcGradePrefix")} {a.grade ?? "—"}
-                    </span>
-                  }
-                />
-              ))}
-            </PbcList>
-          </div>
-        ) : null}
-      </PbcSection>
-    );
+    const workspace = summary?.studentUserId === studentUserId && summary?.courseId === courseId ? summary.workspace : null;
+    return <StudentCourseWorkspace title={t("pcYourProgress")} workspace={workspace} onGoActivities={onGoActivities} />;
   }
 
   const recent = summary?.recent_activities || [];

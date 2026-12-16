@@ -233,6 +233,8 @@ export default function PyBotClassCoursePage() {
               <CourseSummaryTab
                 courseId={courseId}
                 mode={mode}
+                studentUserId={mode === COURSE_ACCESS_MODES.STUDYING && !superAdmin ? user?.id : null}
+                onGoActivities={mode === COURSE_ACCESS_MODES.STUDYING ? () => setTab("actividades") : undefined}
                 onGoSubmissions={canTeach ? goSubmissions : undefined}
                 onGoStudents={canTeach ? goAddStudents : undefined}
                 onGoCreateActivity={canTeach ? goCreateActivity : undefined}
