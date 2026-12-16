@@ -1,0 +1,7 @@
+# Read-only rubric timeline rehearsal
+
+Use the disposable rubric archive harness, with `--once --view` and QA_PUPPETEER / QA_CHROMIUM pointing to the local test tools. All school records and browser sessions are fictional. The loopback fixture's cookies stay browser-side as opaque values; real GoTrue synthetic credentials and the raw archive response remain on the local server. The viewer never writes or exposes archived comments, contact information, code, enrollment IDs, raw hashes, or draft criteria. No hosted service or migrations are used.
+
+A teacher at 1440px and the owner learner at 390px can inspect prior versions, including after reopening. It distinguishes an evaluated zero from a qualitative level and from missing scores. Archived criterion names remain the ones in that publication; unavailable legacy captures are explained, not rebuilt. A classmate, teacher from another course, and anonymous browser receive no grading fields. The archive RPC and the projector both validate before any display. The fixture's scenario selector is for test-only IDs mapped server-side, not a production submitted-work browser.
+
+Remaining before release: keep an approved academic retention policy and test audited deletion/withdrawal, agree on the student visibility after a returned grade, guard changes via existing grading paths and review rollout, run synthetic native workflow end to end with the actual application. No current rule for marks, course completion, or Classroom synchronization was changed.

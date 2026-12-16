@@ -1,0 +1,20 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PyClass · Historial de rúbricas · Prueba local</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;background:#f4f7fa;color:#152d47}*{box-sizing:border-box}
+body{margin:0}main{max-width:50rem;margin:auto;padding:clamp(1rem,4vw,2rem)}
+h1,h2,p{margin:0 0 .65rem}h1{font-size:clamp(1.5rem,4vw,2rem);line-height:1.24}h2{font-size:1.18rem}h3{margin:.6rem 0 .3rem;font-size:1rem}
+.badge{display:inline-block;border-radius:99rem;padding:.2rem .6rem;background:#e6eef8;color:#234568;margin-bottom:.55rem;font-weight:650;font-size:.875rem}
+section{border:1px solid #d5dfeb;background:#fff;border-radius:.8rem;margin:1rem 0;padding:clamp(.95rem,3vw,1.25rem);overflow-wrap:anywhere}
+select{font:inherit;display:block;min-height:2.75rem;max-width:100%;padding:.45rem .55rem;border-radius:.55rem;border:1px solid #8ba5c0;background:#fff;color:#18395b}
+:focus-visible{outline:3px solid #205592;outline-offset:3px}label{font-weight:650}.muted{color:#4b5f73}
+details{padding:.55rem 0;border-top:1px solid #d5dfeb;margin:.65rem 0}summary{min-height:2.75rem;cursor:pointer;font-weight:650;overflow-wrap:anywhere}
+time{display:block;color:#4b5f73;font-size:.9rem}.criterion{padding-left:.75rem;border-left:.22rem solid #dae6f4;margin-top:.7rem}.empty{padding:.65rem;border-radius:.5rem;background:#fff3db;color:#563109}
+</style>
+<main>
+<span class="badge">Prueba local · datos ficticios</span><h1>Historial de rúbricas</h1>
+<p class="muted">Se muestran los criterios tal como se publicaron. Vista de solo lectura.</p>
+<label for="attempt">Entrega de prueba</label>
+<select id="attempt"><option value="reopened">Entrega con una revisión posterior</option><option value="qualitative">Evaluación cualitativa</option><option value="legacy">Entrega anterior sin archivo</option></select>
+<div id="timeline" aria-live="polite" aria-busy="true"></div>
+</main><script type="module" src="/view.mjs"></script></html>
