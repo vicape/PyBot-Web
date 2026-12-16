@@ -19,3 +19,13 @@
 .agent-lab-scroll .al-study{margin:16px 0;border-color:#9fb8d9}
 .agent-lab-scroll .al-study-check{display:flex;align-items:baseline;gap:8px}
 .agent-lab-scroll .al-study-check input{width:auto;flex:none;margin:0}
+
+.agent-lab-scroll .al-create{max-width:780px;margin-inline:auto;padding:clamp(16px,4vw,30px)}
+.agent-lab-scroll .al-essentials{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.agent-lab-scroll .al-plan{padding:9px 12px;border-radius:7px;background:#edf4fd;margin:12px 0;color:#1b4d82}
+.agent-lab-scroll .al-disclosure{border-top:1px solid #dbe4ef;padding:12px 0}
+.agent-lab-scroll .al-disclosure summary small{margin-left:5px;color:#506682;font-weight:500;overflow-wrap:anywhere}
+.agent-lab-scroll .al-create .al-primary{margin-top:8px;min-height:44px;padding-inline:20px}
+.agent-lab-scroll .al-disclosure .al-study{margin-top:12px}
+.agent-lab-scroll .al-disclosure textarea{min-height:76px}
+@media(max-width:520px){.agent-lab-scroll .al-essentials{grid-template-columns:1fr}.agent-lab-scroll .al-create .al-primary{width:100%}}

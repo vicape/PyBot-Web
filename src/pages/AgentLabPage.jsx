@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { TYPES, LANGS, detectParameters } from "../lib/agentLabDraft.js";
 import "./agent-lab.css";
+import { labSetup } from "../lib/agentLabProfiles.js";
 import AgentLabStudyPanel from "./AgentLabStudyPanel.jsx";
 
-const BLANK={type:"",subject:"",topic:"",level:"",language:"",hours:"",minutes:"",maxWords:"",customType:"",customLanguage:"",objective:"",images:"none",imageQuery:""};
+const BLANK={type:"",subject:"",topic:"",level:"",language:"",hours:"",minutes:"",maxWords:"",customType:"",customLanguage:"",objective:"",classContext:"",questionCount:"",points:"",images:"none",imageQuery:""};
 const EMPTY_SOURCE={title:"",text:"",url:""};
 const EXAMPLE={
   topic:"La década perdida en Argentina (1980–1989)",subject:"Historia",level:"15 años",type:"lesson",language:"es",hours:"0",minutes:"50",maxWords:"650",
@@ -19,23 +20,21 @@ export default function AgentLabPage() {
   const [p,setP]=useState(BLANK), [notes,setNotes]=useState(""), [sources,setSources]=useState([]);
   const [uploads,setUploads]=useState([]), [result,setResult]=useState(null), [hidden,setHidden]=useState([]);
   const [error,setError]=useState(""), [busy,setBusy]=useState(false), [failedPhotos,setFailedPhotos]=useState([]);
-  const [last,setLast]=useState(null), [languageSearch,setLanguageSearch]=useState("");
+  const [last,setLast]=useState(null);
   const [study,setStudy]=useState({active:false,ready:false,topics:[],strict:true});
-  const effectiveType=p.type||detectParameters(notes).type;
+  const detected=detectParameters(notes);
+  const effectiveType=p.type||detected.type||"lesson";
+  const settings=labSetup(effectiveType,p,detected);
   const suggestedUrl=notes.match(/https:\/\/[^\s<>"\]]+?\.pdf(?:[?#][^\s<>"\])]+)?/i)?.[0]||"";
   const isAssessment=effectiveType==="assessment";
   useEffect(()=>setStudy({active:false,ready:false,topics:[],strict:true}),[isAssessment]);
-  const end=useRef(null), more=useRef(null), localUrls=useRef([]);
+  const end=useRef(null), more=useRef(null), materials=useRef(null), localUrls=useRef([]);
   useEffect(()=>()=>{localUrls.current.forEach(URL.revokeObjectURL);},[]);
   const field=(key)=>({value:p[key],onChange:e=>setP(prev=>({...prev,[key]:e.target.value}))});
-  function fillDetected() {
-    const guess=detectParameters(notes);
-    setP(prev=>Object.fromEntries(Object.entries(prev).map(([k,v])=>[k,v||guess[k]||""])));
-  }
   function sample() {
-    setP({...BLANK,...EXAMPLE}); setSources(EXAMPLE_SOURCES.map(s=>({...s})));
-    setNotes("Distinguí causas y consecuencias. Pedí una evidencia de cada fuente en la pregunta de salida.");
-    if(more.current) more.current.open=true;
+    setP({...BLANK,...EXAMPLE,topic:""}); setSources(EXAMPLE_SOURCES.map(s=>({...s})));
+    setNotes("La década perdida en Argentina (1980–1989). Distinguí causas y consecuencias. Pedí una evidencia de cada fuente en la pregunta de salida.");
+    if(materials.current) materials.current.open=true;
   }
   function fileChange(event) {
     const files=Array.from(event.target.files||[]).slice(0,2);
@@ -48,13 +47,17 @@ export default function AgentLabPage() {
   async function run(event,compact=false,expand=false) {
     event.preventDefault();
     if(busy) return;
-    const detected=detectParameters(notes);
     const setup=Object.fromEntries(Object.entries(p).map(([k,v])=>[k,v||detected[k]||""]));
-    const duration=setup.hours===""&&setup.minutes==="" ? 50 : Number(setup.hours||0)*60+Number(setup.minutes||0);
-    if(!compact&&!expand&&((study.active&&(!study.ready||!study.topics.length))||(!study.active&&suggestedUrl))){
-      setError("Leé el enlace en Material de referencia y dejá al menos un fragmento o tema seleccionado. Para generar sin ese material, quitá el enlace.");return;
+    const {duration,count,points}=settings;
+    if(!compact&&!expand&&(duration!=null&&(duration<5||duration>480)||isAssessment&&(!Number.isInteger(count)||count<1||count>15||!Number.isInteger(points)||points<count||points>1000))){
+      if(more.current)more.current.open=true;
+      setError("Revisá la duración, la cantidad de consignas o el puntaje en Contexto y ajustes.");return;
     }
-    const data=compact||expand ? last : {message:notes, sources, study:study.ready?study:undefined,lengthGoal:!!setup.maxWords, parameters:{...setup,duration,maxWords:Number(setup.maxWords||650)},
+    if(!compact&&!expand&&((study.active&&(!study.ready||!study.topics.length))||(!study.active&&suggestedUrl))){
+      if(materials.current)materials.current.open=true;
+      setError("Confirmá qué material querés usar, o quitalo para generar sin ese material.");return;
+    }
+    const data=compact||expand ? last : {message:notes, sources, study:study.ready?study:undefined,lengthGoal:!isAssessment&&!!setup.maxWords, parameters:{...setup,type:effectiveType,profiles:true,duration,questionCount:count,points,maxWords:Number(setup.maxWords||(isAssessment?1100:650))},
       localImages: setup.images==="upload" ? uploads : []};
     if(!data) return;
     setBusy(true);setError("");
@@ -68,9 +71,8 @@ export default function AgentLabPage() {
         return r;
       };
       const base=expand?result:await send({...payload,compact});
-      if(!compact&&!expand)setP(setup);
       setResult({...base,localImages});
-      if(base.tooShort&&base.draft){
+      if(base.tooShort&&base.draft&&payload.parameters.type!=="assessment"){
         try {
           const next=await send({...payload,expand:true,prior:base.draft});
           if(next.words>base.words)setResult({...base,...next,localImages});
@@ -84,6 +86,7 @@ export default function AgentLabPage() {
   const warnings=result?.issues||[];
   const language=LANGS[result?.language]&&result?.language!=="other"?result.language:undefined;
   const labels = result?.type==="rubric" ? ["Instrucciones","Criterios","Niveles y descriptores","Aplicación del puntaje","Autoevaluación","Ejemplo de valoración"] :
+    result?.type==="guide" ? ["Antes de empezar","Explicación y ejemplos","Práctica","En síntesis","Para comprobar lo aprendido","Respuestas orientativas"] :
     result?.type==="assessment" ? ["Instrucciones","Material de apoyo","Consignas","Entrega y revisión","Pregunta final","Solucionario o pauta"] :
     ["Apertura","Desarrollo","Actividad","Cierre","Pregunta de salida","Respuesta posible · para el docente"];
   function picture(x) { return x&&<figure className="al-picture" key={x.id}>
@@ -92,57 +95,65 @@ export default function AgentLabPage() {
     <button type="button" onClick={()=>setHidden(v=>[...v,x.id])}>Quitar imagen</button>
   </figure>; }
   function block(key,label,index,image) {return <section className="al-block">
-    <h3>{label}{result.minutes?.length===4&&<small>{result.minutes[index]} min</small>}</h3>
+    <h3>{label}{key==="activity"&&result.draft.exam?<small>{result.draft.exam.count} consignas · {result.draft.exam.points} puntos</small>:null}{result.minutes?.length===4&&<small>{result.minutes[index]} min</small>}</h3>
     <p className="al-text" lang={language}>{result.draft[key]}</p>{image}
   </section>;}
   return <main aria-label="Agent Lab" tabIndex={0} className="agent-lab-scroll">
     <div className="al-shell">
     <header className="al-header"><div><p className="al-eyebrow">PyClass · Vista previa privada</p><h1>Agent Lab</h1><p>Prepará material para tu clase y revisalo antes de usarlo.</p></div>
       <button type="button" className="al-secondary" disabled={busy} onClick={sample}>Cargar ejemplo de Historia</button></header>
-    <form className="al-panel" onSubmit={run}>
-      <div className="al-grid">
-        <Select label="Tipo de material" {...field("type")}><option value="">Detectar o usar clase completa</option>{Object.entries(TYPES).map(([k,v])=><option value={k} key={k}>{v}</option>)}</Select>
-        {p.type==="other"&&<Input label="¿Qué querés crear?" required maxLength={80} {...field("customType")}/>}
-        <Input label="Materia" placeholder="Ej.: Ciencias" maxLength={100} {...field("subject")}/>
-        <Input label="Tema" placeholder="Ej.: El fenómeno de El Niño" maxLength={180} {...field("topic")}/>
-        <Input label="Curso o edad" placeholder="Ej.: 15 años" maxLength={100} {...field("level")}/>
-        <div><Select label="Idioma del material" {...field("language")}><option value="">Detectar o usar español</option>{Object.entries(LANGS).filter(([k,v])=>k===p.language||k==="other"||v.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().includes(languageSearch.normalize("NFD").replace(/\p{M}/gu,"").trim().toLowerCase())).map(([k,v])=><option value={k} key={k}>{v}</option>)}</Select>
-        <Input label="Filtrar idiomas" type="search" value={languageSearch} onChange={e=>setLanguageSearch(e.target.value)} placeholder="Escribí el nombre de un idioma"/></div>
-        {p.language==="other"&&<Input label="Otro idioma" required maxLength={60} {...field("customLanguage")}/>}
-        <fieldset className="al-time"><legend>Duración</legend><Input label="Horas" type="number" min="0" max="8" placeholder="0" {...field("hours")}/>
-          <Input label="Minutos" type="number" min="0" max="59" placeholder="50" {...field("minutes")}/></fieldset>
+    <form className="al-panel al-create" onSubmit={run}>
+      <div className="al-grid al-essentials">
+        <Select label="¿Qué querés crear?" {...field("type")}><option value="">Automático · {TYPES[effectiveType]}</option>{Object.entries(TYPES).map(([k,v])=><option value={k} key={k}>{v}</option>)}</Select>
+        <Input label="Curso o edad (opcional)" placeholder="Ej.: 13 años" maxLength={100} {...field("level")}/>
       </div>
-      <label>Consigna libre<textarea placeholder="Ej.: Armame una guía de Ciencias en alemán para 15 años, sin Internet." value={notes} onChange={e=>setNotes(e.target.value)} onBlur={fillDetected} maxLength={2500} rows={3}/></label>
-      <button type="button" className="al-tertiary" onClick={fillDetected}>Completar casillas desde la consigna</button>
-      <AgentLabStudyPanel key={effectiveType==="assessment"?"assessment":"reference"} onScope={setStudy} busy={busy} assessment={effectiveType==="assessment"} query={p.topic+" "+notes} suggestedUrl={suggestedUrl}/>
-      <details ref={more} className="al-options"><summary>Más opciones · objetivo, extensión, fuentes e imágenes</summary>
-        <div className="al-grid">
-          <Input label="Objetivo de aprendizaje" placeholder="¿Qué deberían poder hacer al final?" maxLength={320} {...field("objective")}/>
-          <Input label="Máximo de palabras" type="number" min="80" max="1400" placeholder="650" {...field("maxWords")}/>
-        </div>
-        <p className="al-note">Si indicás un máximo, el agente apunta a acercarse sin pasarse. Los textos originales no cuentan.</p>
-        <h2>Fuentes del docente</h2>
+      {p.type==="other"&&<Input label="Nombre del formato" required maxLength={80} {...field("customType")}/>}
+      <label>Tema o consigna<textarea required={!p.topic} placeholder={settings.profile.hint} value={notes} onChange={e=>setNotes(e.target.value)} maxLength={2500} rows={3}/></label>
+      <p className="al-note al-plan" aria-live="polite">{TYPES[effectiveType]} · {settings.duration!=null?settings.duration+" min · ":""}{isAssessment?settings.count+" consignas · ":""}{LANGS[p.language||detected.language||"es"]} · {settings.profile.summary}</p>
+      {settings.longExam&&<p className="al-warning" role="status">Es una evaluación larga. PyClass va a respetar los {settings.duration} minutos solicitados. Podés cambiarlos en Ajustes.</p>}
+      <details ref={materials} className="al-disclosure">
+        <summary>{study.ready?"Material agregado":"Agregar material"} <small>{study.ready?study.title:"Opcional"}</small></summary>
+        <AgentLabStudyPanel key={isAssessment?"assessment":"reference"} onScope={setStudy} busy={busy} assessment={isAssessment} query={p.topic+" "+notes} suggestedUrl={suggestedUrl}/>
+        <details open={sources.length>0||undefined}><summary>Incluir un texto para entregar al alumno</summary>
         {sources.map((s,index)=><fieldset className="al-source" key={index}><legend>Fuente {String.fromCharCode(65+index)}</legend>
           <div className="al-grid">{["title","url"].map((k)=><Input key={k} label={k==="title"?"Título":"Enlace HTTPS (opcional)"} value={s[k]} maxLength={k==="title"?160:700} onChange={e=>setSources(list=>list.map((a,i)=>i===index?{...a,[k]:e.target.value}:a))}/>)}</div>
           <label>Texto para conservar<textarea value={s.text} rows={3} maxLength={1600} onChange={e=>setSources(list=>list.map((a,i)=>i===index?{...a,text:e.target.value}:a))}/></label>
           <button type="button" className="al-tertiary" onClick={()=>setSources(v=>v.filter((_,i)=>i!==index))}>Quitar fuente {String.fromCharCode(65+index)}</button>
         </fieldset>)}
-        <button type="button" className="al-secondary" disabled={sources.length>=3} onClick={()=>setSources(v=>[...v,{...EMPTY_SOURCE}])}>Agregar fuente</button>
+        <button type="button" className="al-secondary" disabled={sources.length>=3} onClick={()=>setSources(v=>[...v,{...EMPTY_SOURCE}])}>Agregar texto para entregar</button>
+
+        </details>
+      </details>
+      <details ref={more} className="al-disclosure">
+        <summary>Contexto y ajustes <small>Opcional</small></summary>
+        <p className="al-note">PyClass ya adapta la ficha al tipo elegido. Cambiá solo lo que necesites para este borrador.</p>
+        <label>Contexto del grupo<textarea value={p.classContext} onChange={field("classContext").onChange} maxLength={1200} rows={3} placeholder="Ej.: Ya vieron bucles for, pero todavía no while. Solo hay papel, no computadoras."/></label>
+        <div className="al-grid">
+          <Input label="Materia" placeholder="Ej.: Ciencias" maxLength={100} {...field("subject")}/>
+          <Input label="Objetivo de aprendizaje" placeholder="¿Qué deberían poder hacer?" maxLength={320} {...field("objective")}/>
+          <Select label="Idioma del material" {...field("language")}><option value="">Sugerido · {LANGS[detected.language||"es"]}</option>{Object.entries(LANGS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</Select>
+          {p.language==="other"&&<Input label="Otro idioma" required maxLength={60} {...field("customLanguage")}/>}
+          {settings.duration!=null&&<Input label="Duración en minutos" type="number" min="5" max="480" placeholder={String(settings.duration)} value={p.hours!==""||p.minutes!==""?String(Number(p.hours||0)*60+Number(p.minutes||0)):""} onChange={e=>setP(v=>({...v,hours:e.target.value===""?"":"0",minutes:e.target.value}))}/>}
+          {isAssessment?<><Input label="Cantidad de consignas" type="number" min="1" max="15" placeholder={String(settings.count)} {...field("questionCount")}/>
+            <Input label="Puntaje total" type="number" min={settings.count} max="1000" placeholder={String(settings.points)} {...field("points")}/></>:
+            <Input label="Máximo de palabras" type="number" min="80" max="1400" placeholder="Automático" {...field("maxWords")}/>}
+        </div>
         <Select label="Imágenes" {...field("images")}><option value="none">Sin imágenes</option><option value="upload">Usar las que subo</option><option value="search">Buscar imágenes con licencia abierta</option></Select>
         {p.images==="upload"&&<><Input label="Hasta dos imágenes, 5 MB cada una" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" onChange={fileChange}/>
           {uploads.map(u=><Input key={u.id} label={"Texto alternativo de "+u.title} value={u.alt} maxLength={180} onChange={e=>setUploads(v=>v.map(i=>i.id===u.id?{...i,alt:e.target.value}:i))}/>)}
           <p className="al-note">Las imágenes propias quedan en este navegador y no se envían a Groq.</p></>}
         {p.images==="search"&&<><Input label="Qué imagen buscar (opcional)" placeholder="Ej.: mapa de anomalías del Pacífico" maxLength={140} {...field("imageQuery")}/>
           <p className="al-note">Se envía a Openverse solo esta búsqueda o el tema, no la consigna ni las fuentes. Búsqueda hecha con Openverse: no implica su aval.</p></>}
+
       </details>
-      <button type="submit" className="al-primary" disabled={busy}>{busy?"Generando…":"Generar ficha"}</button>
+      <button type="submit" className="al-primary" disabled={busy}>{busy?"Generando…":"Generar borrador"}</button>
     </form>
     {error&&<p role="alert" className="al-warning">{error}</p>}
     {result&&<article className="al-panel al-result" aria-labelledby="al-result-title">
       <header><p className="al-eyebrow">{warnings.length?"Borrador incompleto":"Borrador para revisión docente"}</p><h2 id="al-result-title" lang={language}>{result.draft?.title||"Resultado de la generación"}</h2>
       {result.draft&&<button type="button" className="al-tertiary" onClick={()=>{end.current?.focus({preventScroll:true});end.current?.scrollIntoView({block:"center"});}}>Ir al final de la respuesta</button>}
       {result.words!=null&&<p className="al-note">{result.words} palabras generadas · {result.lengthTarget>0?"objetivo aproximado: "+result.lengthTarget+" · ":""}máximo {result.maxWords}</p>}</header>
-      {warnings.length>0&&<div className="al-warning" role="status"><ul>{warnings.map(w=><li key={w}>{w}</li>)}</ul>{result.tooShort?<button type="button" disabled={busy} onClick={e=>run(e,false,true)}>Ampliar al objetivo</button>:!result.draft&&<button type="button" disabled={busy} onClick={e=>run(e,true)}>Generar una versión más breve</button>}</div>}
+      {warnings.length>0&&<div className="al-warning" role="status"><ul>{warnings.map(w=><li key={w}>{w}</li>)}</ul>{result.tooShort&&result.type!=="assessment"?<button type="button" disabled={busy} onClick={e=>run(e,false,true)}>Ampliar al objetivo</button>:!result.draft&&<button type="button" disabled={busy} onClick={e=>run(e,true)}>Generar una versión más breve</button>}</div>}
       {result.imageStatus==="ok"&&<p className="al-note">Imágenes localizadas con Openverse; Openverse no avala esta ficha. Revisá su pertinencia y licencia antes de usarla.</p>}
       {result.imageStatus==="empty"&&<p role="status">No encontré imágenes con los permisos requeridos. La ficha queda sin imágenes de catálogo.</p>}
       {result.imageStatus==="unavailable"&&<p role="status">Openverse no pudo responder. La ficha se generó igual.</p>}
@@ -153,7 +164,8 @@ export default function AgentLabPage() {
         {result.sources?.length>0&&<section className="al-block"><h3>Material para entregar · fuentes originales</h3>
         {result.sources.map(s=><div key={s.id} className="al-original"><strong>{s.id} · {s.title}</strong><p className="al-text">{s.text}</p>{s.url&&<a href={s.url} target="_blank" rel="noreferrer">Abrir fuente original</a>}</div>)}</section>}
         {block("activity",labels[2],2)}{block("closing",labels[3],3)}
-        <section className="al-block"><h3>{labels[4]}</h3><p className="al-text" lang={language}>{result.draft.exitQuestion}</p>
+        <section className="al-block">{!result.draft.exam&&<><h3>{labels[4]}</h3><p className="al-text" lang={language}>{result.draft.exitQuestion}</p></>}
+          {result.draft.exam&&<p className="al-note">Solo para el docente · {result.draft.exam.points} puntos en total</p>}
           <h3>{labels[5]}</h3><p className="al-text" lang={language}>{result.draft.sampleAnswer}</p>
           {result.draft.studyEvidence?.length>0&&<><h4>Material consultado</h4>
             {result.studyReference?.url?<a href={result.studyReference.url} target="_blank" rel="noreferrer">{result.studyReference.title}</a>:<p>{result.studyReference?.title}</p>}

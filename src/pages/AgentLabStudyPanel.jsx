@@ -42,7 +42,7 @@ export default function AgentLabStudyPanel({onScope, busy, assessment, query, su
   }
   function remove(){setUrl("");setText("");setFilename("");invalidate(false);}
   return <fieldset className="al-source al-study">
-    <legend>{assessment?"Material visto en clase":"Material de referencia (opcional)"}</legend>
+    <legend>{assessment?"Material visto en clase":"Material para consultar"}</legend>
     <p className="al-note">Pegá el enlace público de un manual PDF o una página web, o elegí material propio de PyClass. También podés pegar texto o adjuntar un TXT o Markdown.</p>
     <label>Cómo agregar el material<select value={mode} onChange={e=>{const next=e.target.value;setMode(next);invalidate(next==="link"?!!url.trim():!!text.trim());}}>
       <option value="link">Pegar enlace</option><option value="text">Pegar texto o adjuntar archivo</option></select></label>
@@ -57,7 +57,7 @@ export default function AgentLabStudyPanel({onScope, busy, assessment, query, su
       {filename&&<p className="al-note">Archivo cargado: {filename}</p>}
       <label>Texto de estudio<textarea value={text} rows={4} onChange={e=>{setText(e.target.value);invalidate(!!e.target.value.trim());}}/></label></>}
     {assessment&&<label className="al-study-check"><input type="checkbox" checked={strict} onChange={e=>{const value=e.target.checked;setStrict(value);if(result)publish(result,selected,value);}}/> Evaluar solo lo que figura en el material</label>}
-    <button type="button" disabled={busy||loading||(mode==="link"?!url.trim():!text.trim())} onClick={()=>analyze(false)}>{loading?"Leyendo el material…":assessment?"Leer material y detectar temas":"Leer material"}</button>
+    <button type="button" disabled={busy||loading||(mode==="link"?!url.trim():!text.trim())} onClick={()=>analyze(false)}>{loading?"Leyendo el material…":assessment?"Usar material y revisar temas":"Usar material"}</button>
     {(url||text)&&<button type="button" className="al-tertiary" onClick={remove}> Quitar material</button>}
     {units.length>0&&<><label>Unidad para usar<select value={pick} onChange={e=>setPick(e.target.value)}><option value="">Elegí una unidad</option>{units.map(u=><option key={u.id} value={u.id}>{u.title}</option>)}</select></label>
       <button type="button" disabled={!pick||loading||busy} onClick={()=>analyze(true)}>Leer unidad seleccionada</button></>}
