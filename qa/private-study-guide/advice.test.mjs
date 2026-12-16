@@ -1,0 +1,31 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {createScopedStudyGuide,studySuggestion} from "./advice.mjs";
+test("subjects use fixed reasons; raw facts, grades or prompt strings never enter output",()=>{
+ const h=studySuggestion({state:"reading",subject:"history",progress:"in_progress",secret:"answer key",grade:99},0);
+ const m=studySuggestion({state:"reading",subject:"math",progress:"completed",name:"Other learner"},0);
+ assert.match(h.text,/fuente/);assert.match(h.reason,/en curso/);
+ assert.match(m.text,/qué datos/);assert.match(m.reason,/completada/);
+ assert.doesNotMatch(JSON.stringify([h,m]),/answer key|Other learner|99/);
+ assert.equal(studySuggestion({state:"reading",subject:"wrong",progress:"not_started"},0).state,"unavailable");
+ assert.equal(studySuggestion({state:"unavailable"},0).state,"unavailable");
+ const locked=studySuggestion({state:"restricted",subject:"history",answer:"c",progress:"completed"},2);
+ assert.doesNotMatch(locked.text,/fuente|interpretaci/);
+ assert.match(locked.reason,/No se muestran pistas/);
+});
+test("different course and sign-out invalidate in-flight advice and clear it",async()=>{
+ const shown=[];const pending=[];
+ const g=createScopedStudyGuide(input=>new Promise(resolve=>pending.push({input,resolve})),x=>shown.push(x));
+ g.setContext({sessionKey:"signed-a",courseId:"one",activityId:"read-a"});
+ const old=g.next(0);
+ g.setContext({sessionKey:"signed-a",courseId:"two",activityId:"read-b"});
+ const current=g.next(0);
+ assert.deepEqual(pending[1].input,{courseId:"two",activityId:"read-b"});
+ pending[0].resolve({state:"reading",subject:"history",progress:"in_progress"});
+ await old;assert.deepEqual(shown,[null,null]);
+ pending[1].resolve({state:"reading",subject:"math",progress:"not_started"});
+ await current;assert.match(shown.at(-1)?.text,/datos/);
+ const relaunch=g.next(1);g.signOut();
+ pending[2].resolve({state:"reading",subject:"math",progress:"in_progress"});
+ await relaunch;assert.equal(shown.at(-1),null);assert.equal(shown.length,4);
+});
