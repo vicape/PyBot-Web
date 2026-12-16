@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { parsePyClassContent } from "../lib/agentLabStudy.js";
 
 export default function AgentLabStudyPanel({onScope, busy, assessment, query, suggestedUrl}) {
@@ -8,6 +8,12 @@ export default function AgentLabStudyPanel({onScope, busy, assessment, query, su
   const [pageStart,setPageStart]=useState(""),[pageEnd,setPageEnd]=useState("");
   const serial=useRef(0);
   function invalidate(active=true){serial.current++;setResult(null);setUnits([]);setPick("");setPending(null);setProblem("");setLoading(false);onScope({active,ready:false,topics:[],strict});}
+  const lastAssessment=useRef(assessment);
+  useEffect(()=>{
+    if(lastAssessment.current===assessment)return;
+    lastAssessment.current=assessment;
+    invalidate(mode==="link"?!!url.trim():!!text.trim());
+  },[assessment]);
   async function readFile(e){
     const file=e.target.files?.[0];if(!file)return;
     invalidate();

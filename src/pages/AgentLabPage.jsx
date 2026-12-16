@@ -27,7 +27,6 @@ export default function AgentLabPage() {
   const settings=labSetup(effectiveType,p,detected);
   const suggestedUrl=notes.match(/https:\/\/[^\s<>"\]]+?\.pdf(?:[?#][^\s<>"\])]+)?/i)?.[0]||"";
   const isAssessment=effectiveType==="assessment";
-  useEffect(()=>setStudy({active:false,ready:false,topics:[],strict:true}),[isAssessment]);
   const end=useRef(null), more=useRef(null), materials=useRef(null), localUrls=useRef([]);
   useEffect(()=>()=>{localUrls.current.forEach(URL.revokeObjectURL);},[]);
   const field=(key)=>({value:p[key],onChange:e=>setP(prev=>({...prev,[key]:e.target.value}))});
@@ -113,7 +112,7 @@ export default function AgentLabPage() {
       {settings.longExam&&<p className="al-warning" role="status">Es una evaluación larga. PyClass va a respetar los {settings.duration} minutos solicitados. Podés cambiarlos en Ajustes.</p>}
       <details ref={materials} className="al-disclosure">
         <summary>{study.ready?"Material agregado":"Agregar material"} <small>{study.ready?study.title:"Opcional"}</small></summary>
-        <AgentLabStudyPanel key={isAssessment?"assessment":"reference"} onScope={setStudy} busy={busy} assessment={isAssessment} query={p.topic+" "+notes} suggestedUrl={suggestedUrl}/>
+        <AgentLabStudyPanel onScope={setStudy} busy={busy} assessment={isAssessment} query={p.topic+" "+notes} suggestedUrl={suggestedUrl}/>
         <details open={sources.length>0||undefined}><summary>Incluir un texto para entregar al alumno</summary>
         {sources.map((s,index)=><fieldset className="al-source" key={index}><legend>Fuente {String.fromCharCode(65+index)}</legend>
           <div className="al-grid">{["title","url"].map((k)=><Input key={k} label={k==="title"?"Título":"Enlace HTTPS (opcional)"} value={s[k]} maxLength={k==="title"?160:700} onChange={e=>setSources(list=>list.map((a,i)=>i===index?{...a,[k]:e.target.value}:a))}/>)}</div>

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {labSetup} from "../../src/lib/agentLabProfiles.js";
 import {detectParameters,prepareLabRequest,modelBrief,validateDraft,DRAFT_FIELDS} from "../../src/lib/agentLabDraft.js";
 test("teaching profiles use sensible durations; an explicitly long exam stays explicit",()=>{
- const detected=detectParameters("Armá un examen de 5 horas con 3 consignas");
+ const detected=detectParameters("Armá un examen de 5 hs con 3 consignas");
  assert.equal(detected.type,"assessment");
  assert.equal(labSetup("assessment",{},detected).duration,300);
  assert.equal(labSetup("assessment",{},detected).longExam,true);
@@ -19,12 +19,12 @@ test("optional context augments the built-in format, and exams have exactly the 
  assert.match(brief.formatRules,/pauta docente/);
  assert.match(brief.classContext,/Solo vieron for/);
  const text=Object.fromEntries(DRAFT_FIELDS.map(k=>[k,"Contenido"]));
- const valid=[{prompt:"Primera consigna",solution:"Primera respuesta",points:4},{prompt:"Segunda consigna",solution:"Segunda respuesta",points:6}];
+ const valid=[{prompt:"1. Primera consigna",solution:"Solución 1: Primera respuesta",points:4},{prompt:"Segunda consigna",solution:"Segunda respuesta",points:6}];
  const result=validateDraft(JSON.stringify({...text,examItems:valid}),p);
  assert.deepEqual(result.issues,[]);
  assert.equal(result.draft.exam.points,10);
  assert.match(result.draft.activity,/Primera consigna/);
- assert.doesNotMatch(result.draft.activity,/Primera respuesta/);
+ assert.doesNotMatch(result.draft.activity,/Primera respuesta|4 pt\) 1\./);
  assert.match(result.draft.sampleAnswer,/Primera respuesta/);
  assert.equal(result.draft.exitQuestion,"");
  assert.equal(validateDraft(JSON.stringify({...text,examItems:valid.slice(0,1)}),p).draft,null);
