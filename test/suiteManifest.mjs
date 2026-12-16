@@ -1,6 +1,7 @@
 export const TEST_SUITES = Object.freeze({
   fast: Object.freeze([
     "activityEngagement.test.mjs",
+    "videoCoverage.test.mjs",
     "emailAuth.test.mjs",
     "emailNativeRecovery.test.mjs",
     "pyclassAiPaste.test.mjs",
