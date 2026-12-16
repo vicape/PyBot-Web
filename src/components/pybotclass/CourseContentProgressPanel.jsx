@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import AssessmentCoverageSummary from "./AssessmentCoverageSummary.jsx";
+import { deriveAssessmentCoverage } from "../../platform/assessmentCoverage.js";
 import CourseActivityProgressMatrix from "./CourseActivityProgressMatrix.jsx";
 import AssignedProgressByType from "./AssignedProgressByType.jsx";
 import { Link } from "react-router-dom";
@@ -117,6 +119,11 @@ export default function CourseContentProgressPanel({ courseId, courseTitle }) {
   const assignedMetrics = useMemo(() => drillStudent
     ? deriveAssignedProgressMetrics(listSnapshotItems(selectedActivity.content_snapshot), drillStudent.learning.items)
     : null, [drillStudent, selectedActivity]);
+
+  const assessmentCoverage = useMemo(() => deriveAssessmentCoverage(drillStudent, {
+    itemResultsAvailable: overview?.missingLearningStatusRpc !== true && Array.isArray(overview?.item_submissions),
+    activityResultsAvailable: overview?.missingLearningStatusRpc !== true && Array.isArray(overview?.submissions),
+  }), [drillStudent, overview]);
 
   const canExport = Boolean(audienceAvailable && studentSummaries.length && Array.isArray(overview?.progress));
   function downloadProgress() {
@@ -280,9 +287,8 @@ export default function CourseContentProgressPanel({ courseId, courseTitle }) {
           </h3>
           <p className="auth-card__muted" style={{ marginTop: 0 }}>
             Tiempo activo {formatEngagementDisplay(drillStudent.learning.content.engagement)}
-            {" · "}
-            Rendimiento {formatPerformanceDisplay(drillStudent.learning.content.performance)}
           </p>
+          <AssessmentCoverageSummary result={assessmentCoverage} />
           {assignedMetrics ? (
             <dl className="auth-card__muted" style={{ margin: 0, display: "flex", gap: "0.5rem 1.5rem", flexWrap: "wrap" }}>
               {[
