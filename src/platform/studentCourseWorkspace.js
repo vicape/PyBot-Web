@@ -19,10 +19,15 @@ export function deriveStudentCourseWorkspace(activities, submissions, reopens, {
     if (!latest.has(row.activity_id)||latest.get(row.activity_id).version<row.version) latest.set(row.activity_id,row);
   }
   let awaiting=0, evaluated=0, closedWithoutDelivery=0;
-  const actionable=[],recent=[];
+  const actionable=[],recent=[],reportRows=[];
   for (const activity of activities) {
-    if (activity.activity_kind==="material") continue;
-    if (activity.activity_kind!=="exercise"&&activity.activity_kind!=="task") continue;
+    const kind=activity.activity_kind;
+    const due=date(activity.due_at);
+    const reportRow={title:activity.title, kind, dueAt:due===null?null:new Date(due).toISOString()};
+    if (kind!=="exercise"&&kind!=="task") {
+      reportRows.push({...reportRow,status:kind==="material"?"assigned_material":"unavailable"});
+      continue;
+    }
     const submitted=latest.get(activity.id);
     const isEvaluated=SCORED.has(submitted?.status);
     if (isEvaluated) evaluated++;
@@ -30,12 +35,17 @@ export function deriveStudentCourseWorkspace(activities, submissions, reopens, {
     const reopenActive=active.has(activity.id);
     const windowStatus=deriveSubmissionWindow({closeAt:activity.submission_close_at,reopenActive,now});
     const processStatus=deriveProcessStatus({status:submitted?.status,version:submitted?.version,hasSubmission:Boolean(submitted)});
+    let reportStatus="unavailable";
     if (canStudentSubmit({processStatus,windowStatus,reopenActive})) {
+      reportStatus=processStatus===PROCESS_STATUS.REVIEW_REQUESTED||reopenActive?"review":"actionable";
       actionable.push({ id:activity.id,title:activity.title,due_at:activity.due_at,
         needsRevision:processStatus===PROCESS_STATUS.REVIEW_REQUESTED||reopenActive });
     } else if (!submitted||submitted.status==="returned") {
       closedWithoutDelivery++;
-    }
+      reportStatus="closed_pending";
+    } else if (submitted.status==="submitted") reportStatus="awaiting";
+    else if (isEvaluated) reportStatus="evaluated";
+    reportRows.push({...reportRow,status:reportStatus});
     const revision=submitted?.status==="returned";
     const at=date(revision?submitted?.returned_at:submitted?.graded_at);
     if ((revision||isEvaluated)&&at!==null) recent.push({
@@ -47,7 +57,7 @@ export function deriveStudentCourseWorkspace(activities, submissions, reopens, {
   actionable.sort((a,b)=>Number(b.needsRevision)-Number(a.needsRevision)||dueOrder(a,b));
   recent.sort((a,b)=>b.at-a.at);
   return {assigned:activities.length,actionable:actionable.length,awaiting,evaluated,closedWithoutDelivery,
-    next:actionable[0]||null,recent:recent.slice(0,5)};
+    next:actionable[0]||null,recent:recent.slice(0,5),reportRows,consultedAt:new Date(now).toISOString()};
 }
 
 /** A fixed number of course-scoped queries, never a request for each activity. */

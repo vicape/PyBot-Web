@@ -1,10 +1,18 @@
 import { Link } from "react-router-dom";
-import { t } from "../../i18n.js";
+import { getLang,t } from "../../i18n.js";
+import { buildStudentCourseCsv } from "../../platform/studentCourseCsv.js";
+import { downloadAssignedProgressCsv } from "../../platform/assignedProgressCsv.js";
 import { formatDateTime } from "./pyclassI18n.js";
 import { PbcAlert,PbcList,PbcListItem,PbcSection,PbcStatGrid } from "./PyBotClassUi.jsx";
 
-export default function StudentCourseWorkspace({ title, workspace, onGoActivities }) {
-  return <PbcSection title={title} description={t("pcStudentWorkspaceScope")}>
+export default function StudentCourseWorkspace({ title, workspace, courseTitle, onGoActivities }) {
+  const download=()=>{
+    const now=new Date();
+    const csv=buildStudentCourseCsv({workspace,courseTitle,lang:getLang(),translate:t,generatedAt:now});
+    downloadAssignedProgressCsv(csv,now,"pyclass-actividades-asignadas");
+  };
+  return <PbcSection title={title} description={t("pcStudentWorkspaceScope")}
+    actions={workspace?.reportRows?.length ? <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={download}>{t("pcStudentWorkspaceDownload")}</button>:null}>
     {!workspace ? <PbcAlert variant="info">{t("pcStudentWorkspaceUnavailable")}</PbcAlert> : <>
       <PbcStatGrid items={[
         {label:t("pcStudentWorkspaceAssigned"),value:workspace.assigned},

@@ -44,3 +44,28 @@ test("a partial read stays unavailable; three queries only, minimized projection
  assert.deepEqual(await fetchStudentCourseWorkspace(courseId,"another",sb),{workspace:null});
  assert.equal(tables.length,3);
 });
+
+test("individual CSV is limited to entitled activities and safe text cells",async()=>{
+ const {buildStudentCourseCsv}=await import("../src/platform/studentCourseCsv.js");
+ const labels={pcActivity:"Actividad",pcStatus:"Estado",pcMaterial:"Material",pcWaitingGrade:"Esperando corrección"};
+ const translate=k=>labels[k]??k;
+ const learnerA=deriveStudentCourseWorkspace(
+  [activity("one",{title:' =10+2, "A"',due_at:date(2)}),activity("read",{activity_kind:"material"})],
+  [submission("one","submitted",{feedback:"prívado"}),submission("withheld","graded",{feedback:"No mostrar",grade:99})],
+  [],{courseId,userId,now});
+ const learnerB=deriveStudentCourseWorkspace([activity("onlyB",{title:"Solo alumno B"})],[],[],{courseId,userId:"b",now});
+ const a=buildStudentCourseCsv({workspace:learnerA,courseTitle:"\u200B＠42",lang:"es",translate,generatedAt:new Date(now+60000)});
+ const b=buildStudentCourseCsv({workspace:learnerB,courseTitle:"Historia",lang:"es",translate,generatedAt:new Date(now)});
+ assert.ok(a.startsWith('\uFEFF"Curso"') && a.split("\r\n").length===4);
+ assert.ok(a.includes('"\' =10+2, ""A"""'));
+ assert.ok(a.includes('"\'\u200B＠42"'));
+ assert.match(a,/Esperando corrección/);
+ assert.match(a,/Asignado para lectura/);
+ assert.match(a,/2026-12-16T09:01:00.000Z/);
+ assert.doesNotMatch(a,/Solo alumno B|withheld|prívado|No mostrar|,99,/);
+ assert.match(b,/Solo alumno B/);
+ assert.doesNotMatch(b,/10\+2/);
+ assert.equal(buildStudentCourseCsv({workspace:null,translate}),null);
+ assert.equal(buildStudentCourseCsv({workspace:{...learnerA,assigned:3},translate}),null);
+ assert.equal(buildStudentCourseCsv({workspace:deriveStudentCourseWorkspace([],[],[],{courseId,userId,now}),translate}),null);
+});

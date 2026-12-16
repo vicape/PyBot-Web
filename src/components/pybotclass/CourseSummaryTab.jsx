@@ -20,6 +20,7 @@ import {
 
 export default function CourseSummaryTab({
   courseId,
+  courseTitle,
   mode,
   studentUserId,
   onGoActivities,
@@ -70,7 +71,7 @@ export default function CourseSummaryTab({
 
   if (mode === COURSE_ACCESS_MODES.STUDYING) {
     const workspace = summary?.studentUserId === studentUserId && summary?.courseId === courseId ? summary.workspace : null;
-    return <StudentCourseWorkspace title={t("pcYourProgress")} workspace={workspace} onGoActivities={onGoActivities} />;
+    return <StudentCourseWorkspace title={t("pcYourProgress")} workspace={workspace} courseTitle={courseTitle} onGoActivities={onGoActivities} />;
   }
 
   const recent = summary?.recent_activities || [];

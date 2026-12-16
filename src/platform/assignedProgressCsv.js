@@ -5,7 +5,7 @@ const COLUMNS = [
   ...ASSIGNED_PROGRESS_TYPES,
 ];
 
-function spreadsheetCell(value) {
+export function spreadsheetCell(value) {
   if (value == null) return "";
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   let text = String(value).replace(/[\r\n\t\u0000-\u001F\u007F]+/g, " ");
@@ -46,12 +46,12 @@ export function buildAssignedProgressCsv({
   return "\uFEFF" + [header, ...records].map(row => row.map(spreadsheetCell).join(",")).join("\r\n") + "\r\n";
 }
 
-export function downloadAssignedProgressCsv(csv, date = new Date()) {
+export function downloadAssignedProgressCsv(csv, date = new Date(), filenamePrefix = "pyclass-progreso-actividad") {
   if (!csv) return;
   const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `pyclass-progreso-actividad-${date.toISOString().slice(0, 10)}.csv`;
+  anchor.download = `${filenamePrefix}-${date.toISOString().slice(0, 10)}.csv`;
   document.body.append(anchor);
   try {
     anchor.click();
