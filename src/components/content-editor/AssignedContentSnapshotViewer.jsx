@@ -123,7 +123,7 @@ function ProgressPercent({ aggregates, learningStatus = null }) {
     return (
       <p className="auth-card__muted" style={{ margin: "0.25rem 0 0" }} aria-live="polite">
         <span>
-          Progreso:{" "}
+          {t("pcReaderRequiredProgress")}:{" "}
           <strong>
             {formatProgressDisplay(progress)}
             {progress && !progress.emptyRequired
@@ -146,7 +146,7 @@ function ProgressPercent({ aggregates, learningStatus = null }) {
   const { percent, completed, total, emptyRequired } = aggregates.content;
   return (
     <p className="auth-card__muted" style={{ margin: "0.25rem 0 0" }} aria-live="polite">
-      {t("pcYourProgress")}:{" "}
+      {t("pcReaderRequiredProgress")}:{" "}
       <strong>
         {emptyRequired ? "—" : `${percent}%`}
         {!emptyRequired ? ` (${completed}/${total})` : " (sin ítems requeridos)"}
@@ -331,7 +331,7 @@ function SnapshotItemCard({
       !showMarkComplete &&
       !showEvidenceSubmit ? (
         <p className="auth-card__muted" style={{ margin: "0.35rem 0 0", fontSize: "0.9em" }}>
-          Se completa al entregar la actividad.
+          {item.type === "exercise" ? t("pcReaderExerciseSeparate") : "Se completa al entregar la actividad."}
         </p>
       ) : null}
     </li>
@@ -660,7 +660,7 @@ function LessonMode({
             ) : null}
             {lessonAgg && !lessonAgg.emptyRequired ? (
               <p className="auth-card__muted" style={{ margin: 0 }}>
-                Lección: {lessonAgg.percent}%
+                {t("pcReaderRequiredProgress")}: {lessonAgg.percent}%
               </p>
             ) : null}
           </div>

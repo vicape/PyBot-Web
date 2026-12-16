@@ -455,12 +455,14 @@ test("UI panel exposes Alumno | Progreso | Tiempo activo | Rendimiento", () => {
   assert.match(panel, /fetchCourseLearningStatusOverview|buildStudentActivityLearningSummaries/);
 });
 
-test("student viewer shows Progreso · Tiempo activo · Rendimiento", () => {
+test("student viewer labels required progress separately from time and performance", () => {
   const viewer = readFileSync(
     resolve(root, "src/components/content-editor/AssignedContentSnapshotViewer.jsx"),
     "utf8",
   );
-  assert.match(viewer, /Progreso:/);
+  const translations = readFileSync(resolve(root, "src/i18n/pybotclass.js"), "utf8");
+  assert.match(viewer, /t\("pcReaderRequiredProgress"\)/);
+  assert.match(translations, /pcReaderRequiredProgress: "Progreso obligatorio"/);
   assert.match(viewer, /Tiempo activo:/);
   assert.match(viewer, /Rendimiento:/);
   assert.match(viewer, /learningStatus/);
