@@ -1,0 +1,28 @@
+# PyClass: seguimiento pedagógico y asistentes, corte de prueba
+
+Ruta en la vista previa privada: `/agent-lab?asistentes=1`. Agent Lab conserva su flujo habitual en `/agent-lab`. No hace falta configurar una cuenta adicional para operar la demostración una vez dentro de la vista previa.
+
+## Qué verifica
+
+- Docente: avance habilitado y total, pendientes y entregas por corregir. El caso de aceptación reproduce 36/50 (72%), con desglose 14/18, 8/10, 8/12, 3/5, 2/3 y 1/2. El segundo alumno comprueba los denominadores 24/40 y 24/50.
+- Tutor: dos vistas simuladas con avances separados. Pistas progresivas para el material de Ecosistemas y una restricción simulada de evaluación que ni siquiera consulta al modelo.
+- Sin cuenta real: las identidades son roles ficticios, no equivalen a validar el aislamiento de Supabase. No se consulta ni escribe ninguna tabla. No se acepta ningún identificador de un curso real, estudiante real o nota. 
+- Ninguna pregunta docente, progreso, identificación o calificación se envía al proveedor. Configuración opcional: un intento acotado con el proveedor ya configurado para elegir entre dos pistas pedagógicas escritas; ante ausencia de clave, límite o respuesta no válida, se usa la pista local. El modelo no escribe la pista ni ve el material de ningún usuario. Conserva el bloqueo de producción y el límite existente; no es un límite distribuido para un colegio.
+- El selector de escenarios no representa la futura interfaz de alumno: la app derivará identidad y rol en servidor. El formulario docente admite tres tipos delimitados de consulta; devuelve fuera de alcance antes que inferir métricas.
+
+## Auditoría inicial de código (sin afirmar estado de migraciones activas)
+
+- Progreso: `activityItemProgress.js` y `get_activity_item_progress` ya almacenan estado, identidad del snapshot/ítem y marcas temporales. El progreso actual usa ítems obligatorios del snapshot; no reemplazar su semántica con la nueva métrica de avance habilitado del curso.
+- Seguimiento: `get_course_learning_status_overview` ya reúne snapshots, miembros, progreso, dedicación y entregas. Autoriza a docentes del curso o superadministradores en el SQL fuente. Su respuesta es amplia, incluso con correos: **no conectarla al proveedor**. Usar una vista de lectura autorizada y proyecciones mínimas, y verificar la versión desplegada, asignaciones por alumno y consistencia de identidades en pruebas.
+- Videos: la implementación actual completa por posición o fin del medio. Mantener intacta la finalización actual mientras se compara en pruebas una medición separada por unión de intervalos realmente reproducidos. Para videos sin telemetría o historial, mostrar «Sin datos de cobertura». No reinterpretar registros antiguos como cobertura real.
+- Dedicación, evaluación, feedback y exportaciones requieren verificar permisos, métricas e historial en staging. El tutor real necesita una sesión verificada, selección del contexto por permisos, controles docentes, validación con dos cuentas y revisión de tratamiento de datos de menores. Analítica exportable, telemetría, sincronización y publicación no están incluidas en este corte.
+
+## Pruebas y reversión
+
+`node --test test/agent-lab/*.test.mjs`. Para volver al estado anterior se puede revertir el cambio en la rama de vista previa; no hay migraciones ni escrituras que revertir.
+
+### Verificación complementaria de permisos
+
+Se verificaron 73 migraciones del repositorio en Postgres desechable local y se ejecutó `supabase/tests/learning_assistants_isolation.sql`. Los registros son transaccionales y se revierten. Las aserciones cubren: docente de su propio curso, rechazo entre cursos, restricciones de la asignación individual, dos alumnos con avances independientes, rechazo de acceso directo entre alumnos y una persona que actúa de alumna en un curso y docente en otro. El entorno simula localmente el rol `authenticated` y las funciones de identidad de Supabase; **no es una prueba de login, token real ni integración HTTP**.
+
+Para repetirlo, copiar `scripts/test-learning-assistants-isolation.mjs` a una carpeta temporal, instalar allí `@electric-sql/pglite@0.6.3` y pasar como argumento la raíz de una copia del repositorio. No agrega dependencias a PyClass ni toca ningún proyecto alojado.

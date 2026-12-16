@@ -1,6 +1,16 @@
 export const TEST_SUITES = Object.freeze({
   fast: Object.freeze([
     "activityEngagement.test.mjs",
+    "emailAuth.test.mjs",
+    "emailNativeRecovery.test.mjs",
+    "pyclassAiPaste.test.mjs",
+    "agent-lab/contract.test.mjs",
+    "agent-lab/drafting.test.mjs",
+    "agent-lab/learningAssistantsPilot.test.mjs",
+    "agent-lab/pdf-and-length.test.mjs",
+    "agent-lab/profiles.test.mjs",
+    "agent-lab/study.test.mjs",
+    "agent-lab/workflow.test.mjs",
     "pyclassAiDrafts.test.mjs",
     "pyclassAiMcp.test.mjs",
     "pyclassAiContentLink.test.mjs",

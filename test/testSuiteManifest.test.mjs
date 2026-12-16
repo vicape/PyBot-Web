@@ -8,7 +8,8 @@ import { TEST_SUITES, filesForSuite } from "./suiteManifest.mjs";
 const testDir = dirname(fileURLToPath(import.meta.url));
 
 test("every *.test.mjs file belongs to exactly one suite", () => {
-  const actual = readdirSync(testDir)
+  const actual = readdirSync(testDir, { recursive: true })
+    .map((name) => name.replaceAll("\\", "/"))
     .filter((name) => name.endsWith(".test.mjs"))
     .sort();
 

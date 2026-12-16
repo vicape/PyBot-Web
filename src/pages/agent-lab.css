@@ -1,0 +1,31 @@
+.agent-lab-scroll{height:100%;overflow-y:auto;overflow-x:hidden;background:#f6f8fc;color:#17253d;font:16px/1.5 system-ui,sans-serif}
+.agent-lab-scroll .al-shell{max-width:940px;margin:auto;padding:32px 20px 48px}
+.agent-lab-scroll .al-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.agent-lab-scroll h1,.agent-lab-scroll .al-header p{margin:0}.agent-lab-scroll h1{font-size:2.25rem}
+.agent-lab-scroll .al-eyebrow{font-size:.85rem;font-weight:700;color:#285898;margin:0}
+.agent-lab-scroll .al-panel{margin:16px 0;padding:20px;border:1px solid #dbe4ef;border-radius:12px;background:#fff}
+.agent-lab-scroll .al-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px 16px}
+.agent-lab-scroll label{display:block;font-weight:600;min-width:0;margin:8px 0}
+.agent-lab-scroll input,.agent-lab-scroll select,.agent-lab-scroll textarea{display:block;width:100%;padding:8px 10px;margin-top:4px;border:1px solid #aebdd0;border-radius:6px;background:white;color:#17253d;font:inherit;font-weight:400}
+.agent-lab-scroll textarea{resize:vertical}.agent-lab-scroll .al-time{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;border:0;padding:0;min-width:0}.agent-lab-scroll legend{font-weight:600}.agent-lab-scroll .al-time label{margin:0;font-size:.85rem}
+.agent-lab-scroll button{padding:8px 12px;border-radius:7px;font:inherit;font-weight:650;cursor:pointer;border:1px solid #abc0d9;color:#204676;background:#edf4fd}.agent-lab-scroll button:disabled{opacity:.58;cursor:default}.agent-lab-scroll .al-primary{background:#1b57a2;color:white;border-color:#1b57a2}.agent-lab-scroll .al-tertiary{border-color:transparent;background:transparent;padding-left:0;text-decoration:underline;text-underline-offset:3px}
+.agent-lab-scroll .al-options{border-block:1px solid #dbe4ef;margin:12px 0 16px;padding:10px 0}.agent-lab-scroll summary{cursor:pointer;font-weight:650;color:#204676}.agent-lab-scroll .al-source{margin:10px 0;padding:12px;border:1px solid #dbe4ef;border-radius:7px;min-width:0}
+.agent-lab-scroll .al-note{font-size:.88rem;color:#4c6079}.agent-lab-scroll .al-warning{border-left:4px solid #b47715;background:#fff7e6;padding:9px 12px;color:#684700}
+.agent-lab-scroll .al-block{margin:18px 0;padding-top:10px;border-top:1px solid #e3e9f1}.agent-lab-scroll .al-block h3{margin:0 0 4px}.agent-lab-scroll .al-block small{margin-left:10px;color:#386097}.agent-lab-scroll .al-text{white-space:pre-wrap;overflow-wrap:anywhere}.agent-lab-scroll .al-original{border-left:3px solid #bfd0e6;margin:10px 0;padding-left:10px}
+.agent-lab-scroll .al-picture{margin:12px 0 20px}.agent-lab-scroll .al-picture img{display:block;max-width:100%;max-height:400px;object-fit:contain}.agent-lab-scroll .al-picture figcaption{font-size:.9rem;margin:6px 0}
+.agent-lab-scroll a{color:#155498}.agent-lab-scroll :focus-visible{outline:2px solid #1564b9;outline-offset:2px}
+@media(max-width:500px){.agent-lab-scroll .al-shell{padding:14px 12px 30px}.agent-lab-scroll .al-panel{padding:14px}.agent-lab-scroll h1{font-size:1.8rem}}
+
+.agent-lab-scroll .al-study{margin:16px 0;border-color:#9fb8d9}
+.agent-lab-scroll .al-study-check{display:flex;align-items:baseline;gap:8px}
+.agent-lab-scroll .al-study-check input{width:auto;flex:none;margin:0}
+
+.agent-lab-scroll .al-create{max-width:780px;margin-inline:auto;padding:clamp(16px,4vw,30px)}
+.agent-lab-scroll .al-essentials{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.agent-lab-scroll .al-plan{padding:9px 12px;border-radius:7px;background:#edf4fd;margin:12px 0;color:#1b4d82}
+.agent-lab-scroll .al-disclosure{border-top:1px solid #dbe4ef;padding:12px 0}
+.agent-lab-scroll .al-disclosure summary small{margin-left:5px;color:#506682;font-weight:500;overflow-wrap:anywhere}
+.agent-lab-scroll .al-create .al-primary{margin-top:8px;min-height:44px;padding-inline:20px}
+.agent-lab-scroll .al-disclosure .al-study{margin-top:12px}
+.agent-lab-scroll .al-disclosure textarea{min-height:76px}
+@media(max-width:520px){.agent-lab-scroll .al-essentials{grid-template-columns:1fr}.agent-lab-scroll .al-create .al-primary{width:100%}}
