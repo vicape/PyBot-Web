@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import AssessmentCoverageSummary from "./AssessmentCoverageSummary.jsx";
 import { deriveAssessmentCoverage } from "../../platform/assessmentCoverage.js";
 import CourseActivityProgressMatrix from "./CourseActivityProgressMatrix.jsx";
+import { nextTeacherReviewStep } from "../../platform/teacherReviewStep.js";
 import AssignedProgressByType from "./AssignedProgressByType.jsx";
 import { Link } from "react-router-dom";
 import { fetchActivityProgressAudience, selectActivityProgressStudents } from "../../platform/activityAudience.js";
@@ -24,7 +25,7 @@ import {
  * Teacher overview: Progress · Active time · Performance (Point 6).
  * Drill-down: activity → student → unit/lesson/item.
  */
-export default function CourseContentProgressPanel({ courseId, courseTitle, allowMatrixExport = false }) {
+export default function CourseContentProgressPanel({ courseId, courseTitle, allowTeacherTools = false }) {
   const [overview, setOverview] = useState(null);
   const [consultedAt, setConsultedAt] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -137,6 +138,12 @@ export default function CourseContentProgressPanel({ courseId, courseTitle, allo
     downloadAssignedProgressCsv(csv, now);
   }
 
+  const verifiedOverview = allowTeacherTools && overview?.ok === true && overview.course_id === courseId
+    && !overview.missingLearningStatusRpc && Array.isArray(overview.activities) && Array.isArray(overview.students);
+  const step = allowTeacherTools && selectedActivity && ["task","exercise"].includes(selectedActivity.activity_kind)
+    ? nextTeacherReviewStep({verifiedOverview, activity:selectedActivity, students, audience, submissions:overview?.submissions})
+    : null;
+
   if (loading) return <PbcLoading label="Cargando progreso…" />;
   if (err) return <p className="pbc-alert pbc-alert--error">{err}</p>;
   if (!activities.length) {
@@ -214,11 +221,31 @@ export default function CourseContentProgressPanel({ courseId, courseTitle, allo
         </p>
       ) : null}
 
+      {step ? <details className="pbc-teacher-review-step">
+        <summary>Qué revisar en esta actividad</summary>
+        {step.state === "verified" ? <div className="pbc-stack">
+          <p className="auth-card__muted">
+            Alumnos asignados: <strong>{step.eligible}</strong> · Para corregir: <strong>{step.awaiting}</strong> · Con revisión solicitada: <strong>{step.revisions}</strong>
+          </p>
+          <p>{step.action === "grade"
+            ? "Empezá por corregir las entregas que ya recibiste."
+            : step.action === "follow_up"
+              ? "Revisá si el próximo paso está claro en las devoluciones que pedían cambios."
+              : "No hay entregas registradas para corregir ni revisiones solicitadas en esta actividad."}</p>
+          {step.action !== "nothing_pending" ? <Link
+            className="pbc-btn pbc-btn--ghost pbc-btn--sm"
+            to={`/dashboard/classes/${encodeURIComponent(courseId)}?tab=entregas`}>
+            Abrir Entregas
+          </Link> : null}
+        </div> : <p className="auth-card__muted">{step.state === "none_assigned"
+          ? "Esta actividad no tiene alumnos asignados en el curso."
+          : !audience ? "Comprobando las entregas y a quiénes se asignó…"
+            : "No se pudo verificar el estado de las entregas para esta actividad."}</p>}
+      </details> : null}
+
       <CourseActivityProgressMatrix
         courseId={courseId} courseTitle={courseTitle} consultedAt={consultedAt}
-        verifiedOverview={allowMatrixExport && overview?.ok === true && overview.course_id === courseId
-          && !overview.missingLearningStatusRpc && Array.isArray(overview.activities) && Array.isArray(overview.students)
-          && Array.isArray(overview.progress)}
+        verifiedOverview={verifiedOverview && Array.isArray(overview.progress)}
         activities={activities} students={students} progressRows={overview?.progress}
         onOpenDetail={(id, studentId) => {
           if (selectedActivity?.id === id && drillStudent?.student.user_id === studentId) {

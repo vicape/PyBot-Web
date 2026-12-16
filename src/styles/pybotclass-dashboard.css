@@ -7322,8 +7322,8 @@
   background: var(--pbc-accent, #2563eb);
 }
 
-.pbc-activity-matrix { margin-block: 0.75rem; }
-.pbc-activity-matrix > summary { cursor: pointer; font-weight: 600; }
+.pbc-activity-matrix, .pbc-teacher-review-step { margin-block: 0.75rem; }
+.pbc-activity-matrix > summary, .pbc-teacher-review-step > summary { cursor: pointer; font-weight: 600; }
 .pbc-activity-matrix__columns {
   display: flex;
   flex-wrap: wrap;
