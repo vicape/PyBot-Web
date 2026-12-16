@@ -45,12 +45,12 @@ export default function AgentLabPage() {
     const next=files.map((f,i)=>({id:"local-"+i+"-"+f.lastModified,src:URL.createObjectURL(f),alt:f.name,title:f.name}));
     localUrls.current.push(...next.map(x=>x.src)); setUploads(next); setError("");
   }
-  async function run(event,compact=false,expand=false) {
+  async function run(event,compact=false,expand=false,repair=false) {
     event.preventDefault();
     if(busy) return;
     const setup=Object.fromEntries(Object.entries(p).map(([k,v])=>[k,v||detected[k]||""]));
     const {duration,count,points}=settings;
-    if(!compact&&!expand&&(duration!=null&&(duration<5||duration>480)||isAssessment&&(!Number.isInteger(count)||count<1||count>15||!Number.isInteger(points)||points<count||points>1000))){
+    if(!compact&&!expand&&!repair&&(duration!=null&&(duration<5||duration>480)||isAssessment&&(!Number.isInteger(count)||count<1||count>15||!Number.isInteger(points)||points<count||points>1000))){
       if(more.current)more.current.open=true;
       setError("Revisá la duración, la cantidad de consignas o el puntaje en Contexto y ajustes.");return;
     }
@@ -58,11 +58,11 @@ export default function AgentLabPage() {
       if(materials.current)materials.current.open=true;
       setError("Confirmá qué material querés usar, o quitalo para generar sin ese material.");return;
     }
-    const data=compact||expand ? last : {message:notes, sources, study:study.ready?study:undefined,lengthGoal:!isAssessment&&!!setup.maxWords, parameters:{...setup,type:effectiveType,profiles:true,duration,questionCount:count,points,maxWords:Number(setup.maxWords||(isAssessment?1100:650))},
+    const data=compact||expand||repair ? last : {message:notes, sources, study:study.ready?study:undefined,lengthGoal:!isAssessment&&!!setup.maxWords, parameters:{...setup,type:effectiveType,profiles:true,duration,questionCount:count,points,maxWords:Number(setup.maxWords||(isAssessment?1100:650))},
       localImages: setup.images==="upload" ? uploads : []};
     if(!data) return;
     setBusy(true);setError("");
-    if(!compact&&!expand) {setResult(null);setHidden([]);setLast(data);}
+    if(!compact&&!expand&&!repair) {setResult(null);setHidden([]);setLast(data);}
     try {
       const {localImages,...payload}=data;
       const authorization=await profileAuthorization();
@@ -74,7 +74,8 @@ export default function AgentLabPage() {
         if(!response.ok)throw new Error(r.error||"No se pudo generar la ficha.");
         return r;
       };
-      const base=expand?result:await send({...payload,compact});
+      const base=expand?result:await send({...payload,compact,...(repair?{reviewNotes:result?.workflow?.findings||[]}: {})});
+      if(repair&&!base.draft){setError("La corrección no salió completa. Conservé el borrador anterior.");return;}
       setResult({...base,localImages});
       if(base.tooShort&&base.draft&&payload.parameters.type!=="assessment"&&base.workflow?.route!=="especialistas"){
         try {
@@ -159,7 +160,8 @@ export default function AgentLabPage() {
       {result.draft&&<button type="button" className="al-tertiary" onClick={()=>{end.current?.focus({preventScroll:true});end.current?.scrollIntoView({block:"center"});}}>Ir al final de la respuesta</button>}
       {result.words!=null&&<p className="al-note">{result.words} palabras generadas · {result.lengthTarget>0?"objetivo aproximado: "+result.lengthTarget+" · ":""}máximo {result.maxWords}</p>}</header>
       {warnings.length>0&&<div className="al-warning" role="status"><ul>{warnings.map(w=><li key={w}>{w}</li>)}</ul>{result.tooShort&&result.type!=="assessment"?<button type="button" disabled={busy} onClick={e=>run(e,false,true)}>Ampliar al objetivo</button>:!result.draft&&<button type="button" disabled={busy} onClick={e=>run(e,true)}>Generar una versión más breve</button>}</div>}
-      {result.workflow?.route==="especialistas"&&<p className="al-note">Revisión adicional: {result.workflow.review==="sin observaciones"?"sin observaciones en las secciones revisadas":result.workflow.review==="pendiente"?"pendiente; revisá el borrador antes de usarlo":"hay observaciones para revisar"}.</p>}
+      {result.workflow?.route==="especialistas"&&<p className="al-note">Revisión adicional: {result.workflow.review==="sin observaciones"?"sin observaciones en las secciones revisadas":result.workflow.review==="corregido"?"observaciones enviadas al redactor; revisá la versión corregida":result.workflow.review==="pendiente"?"pendiente; revisá el borrador antes de usarlo":"hay observaciones para revisar"}.</p>}
+      {result.workflow?.review==="observaciones"&&result.workflow.findings?.length>0&&<button type="button" disabled={busy} onClick={e=>run(e,false,false,true)}>Corregir con estas observaciones</button>}
       {result.workflow&&new URLSearchParams(location.search).has("piloto")&&<p className="al-note">Piloto: {result.workflow.route} · {result.workflow.calls} consultas · {result.workflow.tokens} tokens informados · {(result.workflow.ms/1000).toFixed(1)} s</p>}
       {result.imageStatus==="ok"&&<p className="al-note">Imágenes localizadas con Openverse; Openverse no avala esta ficha. Revisá su pertinencia y licencia antes de usarla.</p>}
       {result.imageStatus==="empty"&&<p role="status">No encontré imágenes con los permisos requeridos. La ficha queda sin imágenes de catálogo.</p>}

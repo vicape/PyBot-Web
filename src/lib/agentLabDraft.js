@@ -143,6 +143,10 @@ export function validateDraft(raw, p, truncated = false) {
     draft.studyEvidence.push({id:Number(e.id),quote,page:ref.page,label:ref.label});
   }
   if((p.type!=="assessment"||p.reference?.title)&&p.studyTopics.length&&!draft.studyEvidence.length)issues.push("No se pudo verificar que el borrador use el material de referencia.");
+  if(p.profiled&&p.type==="lesson"&&!p.sources.length&&!p.studyTopics.length){
+    const unsupported=/\b(?:recibe[n]?|se entrega[n]?|se citan|se incluyen)\s+(?:\w+\s+){0,6}(?:testimonios?|fuentes?|documentos? oficiales|cifras?|fragmentos?)\b/iu;
+    if(unsupported.test(draft.development+" "+draft.activity))issues.push("La actividad menciona fuentes o testimonios que no están incorporados. Agregá el recurso o pedí un ejemplo simulado claramente identificado.");
+  }
   const words=wordCount(DRAFT_FIELDS.map(k=>draft[k]).join(" ")+" "+draft.evidence.map(e=>e.quote).join(" "),p.language);
   if(words>p.maxWords) return {draft:null,words,issues:["El texto excedió el máximo de palabras y no se muestra recortado."]};
   const tooShort=p.minWords>0&&words<p.minWords;

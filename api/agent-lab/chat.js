@@ -105,6 +105,7 @@ export default async function handler(req, res) {
       return res.status(200).json({...validated,maxWords:guided.maxWords,lengthTarget:guided.lengthTarget,minWords:guided.minWords});
     }
     const route=routeStudyDraft(guided,req.body.pilotMode);
+    const repair=route==="especialistas"&&Array.isArray(req.body.reviewNotes)?req.body.reviewNotes.filter(x=>typeof x==="string").slice(0,3).map(x=>x.trim().slice(0,220)):[];
     const profile=guided?.profiled?await readActiveProfiles(req.headers.authorization,guided.type,req.body.testRevision):null;
     if(req.body.testRevision&&!profile?.testing)return res.status(403).json({error:"No pude usar esa versión de prueba. Revisá la sesión y el tipo de material."});
     const agent = new Agent({
@@ -114,7 +115,9 @@ export default async function handler(req, res) {
       instructions: guided ? DRAFT_INSTRUCTIONS : "Sos el asistente docente de PyClass, una plataforma educativa para cualquier materia. Respondé en español claro, adaptado a la edad, materia y duración pedidas. Para una lección, distinguí objetivos observables, apertura, desarrollo, actividad del alumnado y cierre o evaluación. Si hay lagunas o datos inciertos, marcá qué falta verificar; no inventes hechos, citas ni fuentes. Preparás borradores: no publicás ni pedís nombres, notas u otros datos de estudiantes. Entregá primero todos los componentes solicitados y ajustá la extensión antes que omitir el cierre. " + (compact ? "Redactá una versión completa y compacta de hasta 450 palabras. No omitas la actividad ni el cierre si fueron solicitados." : "Para una sola clase, apuntá a unas 700 palabras como máximo, salvo pedido explícito de otro formato."),
       model: guided?withJsonOutput(groq(model)):groq(model),
     });
-    const result = await agent.generate(guided ? (guided.profiled?makeTeachingBrief(guided,modelBrief(guided),{profile,route}):modelBrief(guided)) : message, {
+    const brief=guided?(guided.profiled?makeTeachingBrief(guided,modelBrief(guided),{profile,route}):modelBrief(guided)):message;
+    const draftInput=repair.length?JSON.stringify({...JSON.parse(brief),reviewFeedback:repair,revisionTask:"Corregí estas observaciones usando únicamente la consigna y la evidencia seleccionada. No inventes datos que falten. Si algo no se pudo comprobar, indicalo."}):brief;
+    const result = await agent.generate(draftInput, {
       maxSteps: 1,
       modelSettings: { maxOutputTokens: tokenLimit },
       providerOptions: /^openai\/gpt-oss-(20|120)b$/.test(model) ? { groq: { reasoningEffort: "low" } } : undefined,
@@ -126,8 +129,8 @@ export default async function handler(req, res) {
     const truncated = finishReason === "length" || (usage?.outputTokens ?? usage?.completionTokens ?? 0) >= tokenLimit;
     if (guided) {
       const validated = validateDraft(text, guided, truncated);
-      const workflow={route,calls:1,tokens:runUsage(usage),review:route==="directo"?"no aplica":"pendiente",profiles:profile?.versions||[],testing:profile?.testing===true};
-      if(route==="especialistas"&&validated.draft){
+      const workflow={route,calls:1,tokens:runUsage(usage),review:route==="directo"?"no aplica":repair.length?"corregido":"pendiente",profiles:profile?.versions||[],testing:profile?.testing===true};
+      if(route==="especialistas"&&validated.draft&&!repair.length){
         const reviewInput=buildReviewInput(guided,validated.draft,usage);
         if(reviewInput){
           try {
@@ -136,7 +139,7 @@ export default async function handler(req, res) {
             const reviewed=await reviewer.generate(reviewInput,{maxSteps:1,modelSettings:{maxOutputTokens:650},providerOptions:/^openai\/gpt-oss-(20|120)b$/.test(model)?{groq:{reasoningEffort:"low"}}:undefined,abortSignal:AbortSignal.timeout(8000)});
             const reviewedResult=parseReview(reviewed.text||"");
             workflow.tokens+=runUsage(reviewed.usage);
-            if(reviewedResult){workflow.review=reviewedResult.findings.length||reviewedResult.question?"observaciones":"sin observaciones";workflow.question=reviewedResult.question;validated.issues.push(...reviewedResult.findings);if(reviewedResult.question)validated.issues.push(reviewedResult.question);}
+            if(reviewedResult){workflow.review=reviewedResult.findings.length||reviewedResult.question?"observaciones":"sin observaciones";workflow.question=reviewedResult.question;workflow.findings=reviewedResult.findings;validated.issues.push(...reviewedResult.findings);if(reviewedResult.question)validated.issues.push(reviewedResult.question);}
           }catch{ /* Do not retry or discard the draft if the optional reviewer is rate limited. */ }
         }
       }
