@@ -91,9 +91,14 @@ try {
     catch(e){throw new Error("Migration "+name+": "+e.code+" "+e.message);}
   }
   console.log("Migrations applied:",(await db.query("select count(*) n from rehearsal.applied")).rows[0].n);
+  const archiveMode=process.argv.includes("--archive");
+  if(archiveMode){
+    await db.query("select set_config('pyclass_lab.enable_rubric_publication','yes',false)");
+    await db.query(readFileSync(testRoot+"/qa/rubric-history/publication-lab.sql","utf8"));
+  }
   launch("./postgrest-bin",[],"rest-run.log",{
     PGRST_DB_URI:`postgres://authenticator:${pgrstPassword}@127.0.0.1:56442/${dbName}?sslmode=disable`,
-    PGRST_DB_SCHEMAS:"public",PGRST_DB_ANON_ROLE:"anon",PGRST_JWT_SECRET:signedBy,
+    PGRST_DB_SCHEMAS:archiveMode?"public,pyclass_rubric_publication_lab":"public",PGRST_DB_ANON_ROLE:"anon",PGRST_JWT_SECRET:signedBy,
     PGRST_SERVER_HOST:"127.0.0.1",PGRST_SERVER_PORT:"56444",
   });
   await retry(async()=> (await fetch(restOrigin+"/",{headers:{Accept:"application/openapi+json"}})).ok);
@@ -136,9 +141,11 @@ try {
     assert.equal(submission.ok,true);
     return {config,choice,submission};
   }
+  const legacyIds=[];
   for(const [activityId,numeric] of [[points,true],[qual,false]]) {
     const {config,choice,submission}=await createFixture(activityId,numeric);
     const id=submission.id;
+    legacyIds.push(id);
     const score={...choice,comment:"Public feedback from exact version"};
     const draft=await rpc("teacher","save_activity_rubric_draft",{p_submission_id:id,p_rubric_scores:[{...choice,comment:"Draft: teacher only"}]});
     assert.equal(draft.ok,true);
@@ -183,6 +190,103 @@ try {
       "select array_agg(column_name::text) columns from information_schema.columns where table_schema='public' and table_name='activity_submission_rubric_scores'");
     assert.ok(columns.includes("level_name")&&columns.includes("level_descriptor"));
     assert.ok(!columns.includes("criterion_name")&&!columns.includes("criterion_description"));
+  }
+  if(archiveMode){
+    const rpcLab=async(role,name,body)=>{
+      const res=await fetch(restOrigin+"/rpc/"+name,{
+        method:"POST",headers:{Authorization:"Bearer "+people[role].token,"Content-Type":"application/json","Content-Profile":"pyclass_rubric_publication_lab"},
+        body:JSON.stringify(body),
+      });
+      assert.equal(res.status,200);
+      return res.json();
+    };
+    const read=(role,id)=>rpcLab(role,"read_publications",{p_submission_id:id});
+    assert.deepEqual((await read("student",legacyIds[0])).events,[]);
+    const {rows:[{id:act}]}=await db.query(
+      "insert into public.activities(course_id,title,origin,created_by,activity_kind,max_points) values($1,'Future publication fixture','pybot',$2,'task',10) returning id",
+      [course,people.teacher.id]);
+    const {choice,submission}=await createFixture(act,true);
+    const id=submission.id;
+    const publish=(role,scores)=>rpcLab(role,"publish_with_snapshot",{
+      p_submission_id:id,p_grade:8,p_feedback:"Synthetic summary",p_scores:scores,
+    });
+    const detail=[{...choice,comment:"First publication"}];
+    const draft=await rpc("teacher","save_activity_rubric_draft",{p_submission_id:id,p_rubric_scores:detail});
+    assert.equal(draft.ok,true);
+    assert.deepEqual((await read("student",id)).events,[]);
+    assert.equal((await publish("classmate",detail)).ok,false);
+    const first=await publish("teacher",detail);
+    assert.equal(first.ok,true);
+    assert.equal(first.grade,8);
+    const saved=(await read("student",id)).events[0];
+    assert.equal(saved.version,submission.version);
+    assert.equal(saved.definition.criteria[0].name,"Precisión original");
+    assert.equal(saved.results[0].levelName,"Parcial");
+    assert.equal(saved.results[0].points,8);
+    assert.equal((await read("classmate",id)).ok,false);
+    assert.equal((await read("other",id)).ok,false);
+    const direct=await fetch(restOrigin+"/publication?select=*",{
+      headers:{Authorization:"Bearer "+people.student.token,"Accept-Profile":"pyclass_rubric_publication_lab"},
+    });
+    assert.ok([401,403].includes(direct.status),direct.status);
+
+    // Validation errors in a publish cannot remove a prior published score or create an event.
+    assert.equal((await publish("teacher",[])).ok,false);
+    assert.equal((await read("teacher",id)).events.length,1);
+    assert.equal((await db.query("select grade from public.activity_submissions where id=$1",[id])).rows[0].grade,"8");
+    assert.equal((await endpoint("teacher",scoreQuery(id))).length,1);
+
+    assert.equal((await publish("teacher",[{...choice,comment:"Second publication"}])).ok,true);
+    const second=(await read("teacher",id)).events;
+    assert.equal(second.length,2);
+    assert.equal(second[0].signature,saved.signature);
+    assert.equal(second[1].results[0].comment,"First publication");
+
+    // Fault injection in the disposable archive: an insertion error must roll back
+    // the paired official grade rather than acknowledge a publication it could not save.
+    await db.query("alter table pyclass_rubric_publication_lab.publication add constraint fixture_archive_fail check (false) not valid");
+    const failed=await fetch(restOrigin+"/rpc/publish_with_snapshot",{
+      method:"POST",headers:{Authorization:"Bearer "+people.teacher.token,"Content-Type":"application/json","Content-Profile":"pyclass_rubric_publication_lab"},
+      body:JSON.stringify({p_submission_id:id,p_grade:8,p_feedback:"Must not save",p_scores:[{...choice,comment:"Must not appear"}]}),
+    });
+    assert.ok(failed.status>=400);
+    assert.deepEqual((await read("teacher",id)).events,second);
+    assert.equal((await endpoint("teacher",scoreQuery(id)))[0].comment,"Second publication");
+    assert.equal((await db.query("select feedback from public.activity_submissions where id=$1",[id])).rows[0].feedback,"Synthetic summary");
+    await db.query("alter table pyclass_rubric_publication_lab.publication drop constraint fixture_archive_fail");
+
+    // Synthetic admin correction to current display name is deliberately performed
+    // after publication; the previously frozen facts must not follow this live label.
+    await db.query("update public.activity_rubric_criteria set name='Etiqueta nueva de prueba' where id=$1",[choice.criterion_id]);
+    assert.equal((await publish("teacher",[{...choice,comment:"Third publication"}])).ok,true);
+    const third=(await read("teacher",id)).events;
+    assert.equal(third.length,3);
+    assert.notEqual(third[0].signature,saved.signature);
+    assert.equal(third[0].definition.criteria[0].name,"Etiqueta nueva de prueba");
+    assert.equal(third[2].definition.criteria[0].name,"Precisión original");
+
+    assert.equal((await rpc("teacher","reopen_activity_submission",{p_activity_id:act,p_user_id:people.student.id,p_note:"Synthetic rework"})).ok,true);
+    const again=await rpc("student","submit_activity",{p_activity_id:act,p_code:"New synthetic version"});
+    assert.equal(again.ok,true);
+    assert.equal(again.version,submission.version+1);
+    assert.equal((await read("student",id)).events.length,3);
+    assert.deepEqual((await read("student",again.id)).events,[]);
+    const {rows:[{id:qualAct}]}=await db.query(
+      "insert into public.activities(course_id,title,origin,created_by,activity_kind,max_points) values($1,'Qualitative publication fixture','pybot',$2,'task',null) returning id",
+      [course,people.teacher.id]);
+    const q=await createFixture(qualAct,false);
+    const qualitative=await rpcLab("teacher","publish_with_snapshot",{
+      p_submission_id:q.submission.id,p_grade:null,p_feedback:"Synthetic qualitative summary",p_scores:[{...q.choice,comment:"Level without points"}],
+    });
+    assert.equal(qualitative.ok,true);
+    assert.equal(qualitative.grade,null);
+    const qualEvent=(await read("student",q.submission.id)).events[0];
+    assert.equal(qualEvent.definition.mode,"qualitative");
+    assert.equal(qualEvent.results[0].levelName,"Consolidado");
+    assert.equal(qualEvent.results[0].points,null);
+    console.log(JSON.stringify({archiveFutureOnly:true,draftsExcluded:true,rollbackPreservedOfficialResult:true,archiveFailureRollsBack:true,qualitativeArchiveNoFakeZero:true,
+      historicalTextFrozen:true,appendOnlyRegrades:true,sameDefinitionMatches:true,changedDefinitionDiffers:true,
+      ownArchivedResultSurvivesReopen:true,otherLearnersAndCoursesDenied:true,noDirectTableAccess:true}));
   }
   console.log(JSON.stringify({realAuth:true,numericGrade:8,qualitativeGrade:null,draftsTeacherOnly:true,
     closedHistoryVisibleToOwner:true,otherLearnersAndCoursesExcluded:true,reopenCreatesNewVersion:true,
