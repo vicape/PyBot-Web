@@ -247,6 +247,7 @@ export default function PyBotClassCoursePage() {
                 user={user}
                 supabase={supabase}
                 courseId={courseId}
+                courseTitle={course?.title}
                 saving={false}
                 err={err}
                 onReload={load}

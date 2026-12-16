@@ -9,6 +9,7 @@ export const TEST_SUITES = Object.freeze({
     "activityItemProgress.test.mjs",
     "activityAudience.test.mjs",
     "assignedProgressMetrics.test.mjs",
+    "assignedProgressCsv.test.mjs",
     "videoCoverage.test.mjs",
     "emailAuth.test.mjs",
     "emailNativeRecovery.test.mjs",

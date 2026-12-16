@@ -388,6 +388,7 @@ export default function CourseActivitiesTab({
   user,
   supabase,
   courseId,
+  courseTitle,
   saving,
   err,
   onReload,
@@ -795,7 +796,7 @@ export default function CourseActivitiesTab({
         </PbcFormPanel>
       ) : null}
 
-      <CourseContentProgressPanel key={courseId} courseId={courseId} />
+      <CourseContentProgressPanel key={courseId} courseId={courseId} courseTitle={courseTitle} />
     </>
   );
 }
