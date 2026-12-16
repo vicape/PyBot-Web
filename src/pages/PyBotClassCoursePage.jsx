@@ -284,7 +284,7 @@ export default function PyBotClassCoursePage() {
             ) : null}
 
             {activeTab === "entregas" && mode === COURSE_ACCESS_MODES.TEACHING ? (
-              <CourseSubmissionsTab courseId={courseId} />
+              <CourseSubmissionsTab key={courseId} courseId={courseId} />
             ) : null}
 
             {activeTab === "notas" ? (
