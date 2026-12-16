@@ -98,7 +98,7 @@ export default function AgentLabPage() {
     <figcaption>{x.title}{x.original&&<> · {x.creatorUrl?<a href={x.creatorUrl} target="_blank" rel="noreferrer">{x.creator}</a>:x.creator} · <a href={x.licenseUrl} target="_blank" rel="noreferrer">{x.license}</a> · <a href={x.original} target="_blank" rel="noreferrer">Fuente original</a></>}</figcaption>
     <button type="button" onClick={()=>setHidden(v=>[...v,x.id])}>Quitar imagen</button>
   </figure>; }
-  function block(key,label,index,image) {if(result.draft.exam&&!result.draft[key]&&!image)return null;return <section className="al-block">
+  function block(key,label,index,image) {if((result.draft.exam||result.type==="guide")&&!result.draft[key]&&!image)return null;return <section className="al-block">
     <h3>{label} {key==="activity"&&result.draft.exam?<small>{result.draft.exam.count} consignas · {result.draft.exam.points} puntos</small>:null}{result.minutes?.length===4&&<small>{result.minutes[index]} min</small>}</h3>
     <p className="al-text" lang={language}>{result.draft[key]}</p>{image}
   </section>;}
@@ -171,9 +171,9 @@ export default function AgentLabPage() {
         {result.sources?.length>0&&<section className="al-block"><h3>Material para entregar · fuentes originales</h3>
         {result.sources.map(s=><div key={s.id} className="al-original"><strong>{s.id} · {s.title}</strong><p className="al-text">{s.text}</p>{s.url&&<a href={s.url} target="_blank" rel="noreferrer">Abrir fuente original</a>}</div>)}</section>}
         {block("activity",labels[2],2)}{block("closing",labels[3],3)}
-        <section className="al-block">{!result.draft.exam&&<><h3>{labels[4]}</h3><p className="al-text" lang={language}>{result.draft.exitQuestion}</p></>}
+        <section className="al-block">{!result.draft.exam&&result.draft.exitQuestion&&<><h3>{labels[4]}</h3><p className="al-text" lang={language}>{result.draft.exitQuestion}</p></>}
           {result.draft.exam&&<p className="al-note">Solo para el docente · {result.draft.exam.points} puntos en total</p>}
-          <h3>{labels[5]}</h3><p className="al-text" lang={language}>{result.draft.sampleAnswer}</p>
+          {result.draft.sampleAnswer&&<><h3>{labels[5]}</h3><p className="al-text" lang={language}>{result.draft.sampleAnswer}</p></>}
           {result.draft.studyEvidence?.length>0&&<><h4>Material consultado</h4>
             {result.studyReference?.url?<a href={result.studyReference.url} target="_blank" rel="noreferrer">{result.studyReference.title}</a>:<p>{result.studyReference?.title}</p>}
             {result.draft.studyEvidence.map((e,i)=><blockquote key={i}>{e.page?"Página PDF "+e.page:e.label}: {e.quote}</blockquote>)}</>}

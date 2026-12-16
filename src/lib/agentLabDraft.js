@@ -119,7 +119,10 @@ export function validateDraft(raw, p, truncated = false) {
     draft.sampleAnswer=items.map((x,i)=>(i+1)+". ("+x.points+" pt) "+x.solution).join("\n\n");
     draft.exitQuestion="";
   }
-  const required=p.exam?["title","objective","opening","activity","sampleAnswer"]:DRAFT_FIELDS;
+  const guideEssentials=["title","objective","opening","development"];
+  if(/pr[aá]ctica|ejercicio/i.test(p.note))guideEssentials.push("activity");
+  if(/preguntas? de (?:cierre|control|autoevaluaci[oó]n)|solucionario|respuestas orientativas/i.test(p.note))guideEssentials.push("exitQuestion","sampleAnswer");
+  const required=p.exam?["title","objective","opening","activity","sampleAnswer"]:p.profiled&&p.type==="guide"?guideEssentials:DRAFT_FIELDS;
   if (required.some(k=>!draft[k])) issues.push("Falta al menos un componente de la ficha.");
   if(p.strict){
     const used=Array.isArray(object.testedTopics)?[...new Set(object.testedTopics.map(id=>typeof id==="string"&&/^\d{1,2}$/.test(id)?Number(id):id))]:[];
