@@ -7,6 +7,7 @@ import {
   legacyBlocksToDocument,
   normalizeLessonDocument,
 } from "../components/content-editor/legacyLessonDocument.js";
+import StudentAssignedProgressPanel from "../components/pybotclass/StudentAssignedProgressPanel.jsx";
 import SubmissionCodeViewer from "../components/pybotclass/SubmissionCodeViewer.jsx";
 import PyBotClassShell, { PyBotClassBreadcrumb } from "../components/pybotclass/PyBotClassShell.jsx";
 import {
@@ -23,6 +24,7 @@ import {
   resolveActivityEditorCode,
 } from "../platform/activityIdeSession.js";
 import { writeActivityLaunchCache } from "../platform/courseActivityApi.js";
+import { deriveStudentAssignedProgress } from "../platform/studentAssignedProgress.js";
 import { fetchActivityProgress } from "../platform/activityProgress.js";
 import {
   completeActivityItemProgress,
@@ -347,6 +349,7 @@ export default function ActivityPage() {
   const [lessonErr, setLessonErr] = useState("");
   const [snapshot, setSnapshot] = useState(null);
   const [itemProgressMap, setItemProgressMap] = useState({});
+  const [itemProgressRead, setItemProgressRead] = useState(null);
   const [itemProgressBusy, setItemProgressBusy] = useState(null);
   const [itemSubmissionsById, setItemSubmissionsById] = useState({});
   const [itemTeacherRows, setItemTeacherRows] = useState([]);
@@ -399,6 +402,7 @@ export default function ActivityPage() {
   const load = useCallback(async (opts = {}) => {
     if (!supabase || !activityId || !user) return;
     const preserveActionMsg = Boolean(opts.preserveActionMsg);
+    setItemProgressRead(null);
     setLoadErr("");
     setLoading(true);
     if (!preserveActionMsg) {
@@ -549,8 +553,10 @@ export default function ActivityPage() {
         : focusStudentId || user.id;
     let itemSubmissionRowsForProfiles = [];
     if (snap && listSnapshotItems(snap).length > 0) {
-      const { map } = await fetchActivityItemProgress(activityId, progressUserId);
-      setItemProgressMap(map || {});
+      const itemProgress = await fetchActivityItemProgress(activityId, progressUserId)
+        .catch(() => ({ map: {}, verified: false }));
+      setItemProgressMap(itemProgress.map || {});
+      if (student) setItemProgressRead({ activityId, userId: user.id, verified: itemProgress.verified === true });
       const itemSubs = await fetchActivityItemSubmissions(activityId, {
         userId: student ? user.id : null,
       });
@@ -796,6 +802,17 @@ export default function ActivityPage() {
     activityPerformance,
   ]);
 
+  const studentProgressMetrics = useMemo(() => isStudent && activity?.id === activityId
+    ? deriveStudentAssignedProgress({ activityId, userId: user?.id, read: itemProgressRead, progressMap: itemProgressMap, snapshotItems })
+    : null, [isStudent, activity?.id, activityId, user?.id, itemProgressRead, itemProgressMap, snapshotItems]);
+  // Only the displayed percentage changes here; actual completion stays with the existing handlers.
+  const requiredMetric = studentProgressMetrics?.required;
+  const studentLearningStatus = isStudent && snapshotItems.length && learningStatus?.content
+    ? { ...learningStatus, content: { ...learningStatus.content, progress: requiredMetric
+        ? { ...learningStatus.content.progress, ...requiredMetric, emptyRequired: !requiredMetric.total }
+        : null } }
+    : learningStatus;
+
   // teacherRows + classroomSubs → una tarjeta por alumno mapeado (Classroom-only / PyBot-only).
   const teacherDeliveryCards = useMemo(
     () => buildTeacherDeliveryCards(teacherRows, classroomSubs),
@@ -816,6 +833,8 @@ export default function ActivityPage() {
         setItemProgressMap((prev) => ({
           ...prev,
           [item.snapshotItemId]: row || {
+            activity_id: activityId,
+            user_id: user?.id,
             snapshot_item_id: item.snapshotItemId,
             status: "in_progress",
           },
@@ -823,7 +842,7 @@ export default function ActivityPage() {
       }
       setItemProgressBusy(null);
     },
-    [activityId, isStudent],
+    [activityId, isStudent, user?.id],
   );
 
   const handleCompleteItem = useCallback(
@@ -841,6 +860,8 @@ export default function ActivityPage() {
         setItemProgressMap((prev) => ({
           ...prev,
           [item.snapshotItemId]: row || {
+            activity_id: activityId,
+            user_id: user?.id,
             snapshot_item_id: item.snapshotItemId,
             status: "completed",
           },
@@ -848,7 +869,7 @@ export default function ActivityPage() {
       }
       setItemProgressBusy(null);
     },
-    [activityId, isStudent],
+    [activityId, isStudent, user?.id],
   );
 
   const handleSubmitItem = useCallback(
@@ -883,6 +904,8 @@ export default function ActivityPage() {
           [item.snapshotItemId]:
             progressRow || {
               ...(prev[item.snapshotItemId] || {}),
+              activity_id: activityId,
+              user_id: user?.id,
               snapshot_item_id: item.snapshotItemId,
               status: "completed",
             },
@@ -893,7 +916,7 @@ export default function ActivityPage() {
       setItemProgressBusy(null);
       return true;
     },
-    [activityId, isStudent],
+    [activityId, isStudent, user?.id],
   );
 
   const onGradeItemSubmission = async (submissionId) => {
@@ -1944,10 +1967,13 @@ export default function ActivityPage() {
                 <h2 className="pbc-activity-lesson__title">
                   {isMaterial ? t("pcMaterial") : activityKind === "task" ? t("pcTask") : t("pcExercise")}
                 </h2>
+                {isStudent && activity?.id === activityId && snapshotItems.length > 0 ? (
+                  <StudentAssignedProgressPanel metrics={studentProgressMetrics} />
+                ) : null}
                 <AssignedContentSnapshotViewer
                   snapshot={snapshot}
                   aggregates={snapshotItems.length ? itemAggregates : null}
-                  learningStatus={isStudent ? learningStatus : null}
+                  learningStatus={isStudent ? studentLearningStatus : null}
                   progressByItemId={itemProgressMap}
                   interactive={Boolean(isStudent && snapshotItems.length)}
                   busyId={itemProgressBusy}
