@@ -797,7 +797,7 @@ export default function CourseActivitiesTab({
       ) : null}
 
       <CourseContentProgressPanel key={courseId} courseId={courseId} courseTitle={courseTitle}
-        allowMatrixExport={mode === COURSE_ACCESS_MODES.TEACHING} />
+        allowTeacherTools={mode === COURSE_ACCESS_MODES.TEACHING} />
     </>
   );
 }
