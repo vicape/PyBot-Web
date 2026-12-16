@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import AssignedProgressByType from "./AssignedProgressByType.jsx";
 import { Link } from "react-router-dom";
 import { fetchActivityProgressAudience, selectActivityProgressStudents } from "../../platform/activityAudience.js";
 import { deriveAssignedProgressMetrics } from "../../platform/assignedProgressMetrics.js";
@@ -249,6 +250,7 @@ export default function CourseContentProgressPanel({ courseId }) {
               ))}
             </dl>
           ) : <p className="auth-card__muted">Desglose de contenido no disponible.</p>}
+          <AssignedProgressByType byType={assignedMetrics?.byType} />
           {Object.values(drillStudent.learning.units).map((u) => (
             <div key={u.unitId || "u"} className="pbc-content-reader__unit">
               <strong>
