@@ -3,12 +3,13 @@ import AssessmentCoverageSummary from "./AssessmentCoverageSummary.jsx";
 import { deriveAssessmentCoverage } from "../../platform/assessmentCoverage.js";
 import CourseActivityProgressMatrix from "./CourseActivityProgressMatrix.jsx";
 import { nextTeacherReviewStep } from "../../platform/teacherReviewStep.js";
+import AssignedProgressBySection from "./AssignedProgressBySection.jsx";
 import AssignedProgressByType from "./AssignedProgressByType.jsx";
 import { Link } from "react-router-dom";
 import { fetchActivityProgressAudience, selectActivityProgressStudents } from "../../platform/activityAudience.js";
 import { buildAssignedProgressCsv, downloadAssignedProgressCsv } from "../../platform/assignedProgressCsv.js";
 import { buildTeacherActivityTimeCsv, deriveTeacherActivityTimes, formatTeacherActivityTime } from "../../platform/teacherActivityTimeCsv.js";
-import { deriveAssignedProgressMetrics } from "../../platform/assignedProgressMetrics.js";
+import { deriveAssignedProgressBySection, deriveAssignedProgressMetrics } from "../../platform/assignedProgressMetrics.js";
 import { listSnapshotItems } from "../../platform/activityItemProgress.js";
 import {
   buildStudentActivityLearningSummaries,
@@ -135,6 +136,9 @@ export default function CourseContentProgressPanel({ courseId, courseTitle, allo
     ? deriveAssignedProgressMetrics(listSnapshotItems(selectedActivity.content_snapshot), drillStudent.learning.items)
     : null, [drillStudent, selectedActivity]);
 
+  const sectionProgress = useMemo(()=>assignedMetrics && drillStudent
+    ? deriveAssignedProgressBySection(listSnapshotItems(selectedActivity.content_snapshot),drillStudent.learning.items)
+    : null,[assignedMetrics,drillStudent,selectedActivity]);
   const assessmentCoverage = useMemo(() => deriveAssessmentCoverage(drillStudent, {
     itemResultsAvailable: overview?.missingLearningStatusRpc !== true && Array.isArray(overview?.item_submissions),
     activityResultsAvailable: overview?.missingLearningStatusRpc !== true && Array.isArray(overview?.submissions),
@@ -355,12 +359,13 @@ export default function CourseContentProgressPanel({ courseId, courseTitle, allo
             </dl>
           ) : <p className="auth-card__muted">Desglose de contenido no disponible.</p>}
           <AssignedProgressByType byType={assignedMetrics?.byType} />
+          <AssignedProgressBySection sections={sectionProgress} />
           {Object.values(drillStudent.learning.units).map((u) => (
             <div key={u.unitId || "u"} className="pbc-content-reader__unit">
               <strong>
                 {u.unitTitle || "Unidad"}
                 {" — "}
-                Progreso {formatProgressDisplay(u.progress)}
+                Progreso obligatorio {formatProgressDisplay(u.progress)}
                 {" · "}
                 {formatEngagementDisplay(u.engagement)}
                 {" · "}
@@ -374,7 +379,7 @@ export default function CourseContentProgressPanel({ courseId, courseTitle, allo
                       <span>
                         {l.lessonTitle || "Lección"}
                         {" — "}
-                        Progreso {formatProgressDisplay(l.progress)}
+                        Progreso obligatorio {formatProgressDisplay(l.progress)}
                         {" · "}
                         {formatEngagementDisplay(l.engagement)}
                         {" · "}

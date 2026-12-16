@@ -1,5 +1,5 @@
 import { normalizeItemStatus } from "./activityItemProgress.js";
-import { deriveAssignedProgressMetrics } from "./assignedProgressMetrics.js";
+import { deriveAssignedProgressBySection, deriveAssignedProgressMetrics } from "./assignedProgressMetrics.js";
 
 /** Only derive percentages from a complete read for this session and activity. */
 export function deriveStudentAssignedProgress({ activityId, userId, read, progressMap, snapshotItems }) {
@@ -12,7 +12,9 @@ export function deriveStudentAssignedProgress({ activityId, userId, read, progre
         (row.snapshot_item_id || row.snapshotItemId) !== id) return null;
     statuses.set(id, row.status);
   }
-  return deriveAssignedProgressMetrics(snapshotItems, Object.fromEntries(snapshotItems.map(item => [
+  const learningItems=Object.fromEntries(snapshotItems.map(item => [
     item.snapshotItemId, { progress: { status: normalizeItemStatus(statuses.get(item.snapshotItemId)) } },
-  ])));
+  ]));
+  const metrics=deriveAssignedProgressMetrics(snapshotItems,learningItems);
+  return metrics ? {...metrics,sections:deriveAssignedProgressBySection(snapshotItems,learningItems)} : null;
 }

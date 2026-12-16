@@ -1,3 +1,4 @@
+import AssignedProgressBySection from "./AssignedProgressBySection.jsx";
 import AssignedProgressByType from "./AssignedProgressByType.jsx";
 
 export default function StudentAssignedProgressPanel({ metrics }) {
@@ -20,6 +21,7 @@ export default function StudentAssignedProgressPanel({ metrics }) {
         ))}
       </dl>
       <AssignedProgressByType byType={metrics.byType} />
+      <AssignedProgressBySection sections={metrics.sections} />
     </details>
   );
 }

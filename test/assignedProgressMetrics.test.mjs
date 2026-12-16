@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deriveAssignedProgressMetrics } from "../src/platform/assignedProgressMetrics.js";
+import { deriveAssignedProgressBySection, deriveAssignedProgressMetrics } from "../src/platform/assignedProgressMetrics.js";
 import { deriveLearningStatusAggregates } from "../src/platform/learningStatus.js";
 
 const specs = [
@@ -48,4 +48,21 @@ test("missing data and conflicting snapshot identity do not produce a fabricated
   const statuses=getStatuses([items[0]],[]);
   assert.equal(deriveAssignedProgressMetrics([items[0],{...items[0],config:{required:false}}],statuses),null);
   assert.deepEqual(deriveAssignedProgressMetrics([],{}).enabled,{completed:0,total:0,percent:null});
+});
+
+test("assigned sections preserve counts, optional-only lessons and deduplicate repeated identities",()=>{
+ const a={...items[0],snapshotItemId:"a",unitId:"u1",lessonId:"l1",config:{required:true}};
+ const b={...items[0],snapshotItemId:"b",unitId:"u1",lessonId:"l2",config:{required:false}};
+ const c={...items[0],snapshotItemId:"c",unitId:"u2",lessonId:"l3",config:{required:true}};
+ const records=Object.fromEntries([["a","completed"],["b","completed"],["c","not_started"]].map(([id,status])=>[id,{progress:{status}}]));
+ const parent=deriveAssignedProgressMetrics([a,b,c,a],records);
+ const scoped=deriveAssignedProgressBySection([a,b,c,a],records);
+ for(const kind of ["enabled","required","optional"]){
+   assert.equal(scoped.reduce((n,u)=>n+u.metrics[kind].total,0),parent[kind].total);
+   assert.equal(scoped.flatMap(u=>u.lessons).reduce((n,l)=>n+l.metrics[kind].completed,0),parent[kind].completed);
+ }
+ assert.deepEqual(scoped[0].lessons[1].metrics.required,{completed:0,total:0,percent:null});
+ assert.equal(deriveAssignedProgressBySection([a,{...a,lessonId:"moved"}],records),null);
+ assert.equal(deriveAssignedProgressBySection([a,{...c,lessonId:a.lessonId}],records),null);
+ assert.equal(deriveAssignedProgressBySection([a,{...b,unitId:null}],records),null);
 });
