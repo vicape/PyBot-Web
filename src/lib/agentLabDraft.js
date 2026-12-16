@@ -119,7 +119,8 @@ export function validateDraft(raw, p, truncated = false) {
     draft.sampleAnswer=items.map((x,i)=>(i+1)+". ("+x.points+" pt) "+x.solution).join("\n\n");
     draft.exitQuestion="";
   }
-  if (DRAFT_FIELDS.some(k=>!(p.exam&&k==="exitQuestion")&&!draft[k])) issues.push("Falta al menos un componente de la ficha.");
+  const required=p.exam?["title","objective","opening","activity","sampleAnswer"]:DRAFT_FIELDS;
+  if (required.some(k=>!draft[k])) issues.push("Falta al menos un componente de la ficha.");
   if(p.strict){
     const used=Array.isArray(object.testedTopics)?[...new Set(object.testedTopics.map(id=>typeof id==="string"&&/^\d{1,2}$/.test(id)?Number(id):id))]:[];
     if(!used.length||used.some(id=>!Number.isInteger(id)||id<1||id>p.studyTopics.length)) issues.push("No se pudo comprobar que la evaluación respete los temas seleccionados.");

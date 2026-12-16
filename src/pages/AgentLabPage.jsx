@@ -93,8 +93,8 @@ export default function AgentLabPage() {
     <figcaption>{x.title}{x.original&&<> · {x.creatorUrl?<a href={x.creatorUrl} target="_blank" rel="noreferrer">{x.creator}</a>:x.creator} · <a href={x.licenseUrl} target="_blank" rel="noreferrer">{x.license}</a> · <a href={x.original} target="_blank" rel="noreferrer">Fuente original</a></>}</figcaption>
     <button type="button" onClick={()=>setHidden(v=>[...v,x.id])}>Quitar imagen</button>
   </figure>; }
-  function block(key,label,index,image) {return <section className="al-block">
-    <h3>{label}{key==="activity"&&result.draft.exam?<small>{result.draft.exam.count} consignas · {result.draft.exam.points} puntos</small>:null}{result.minutes?.length===4&&<small>{result.minutes[index]} min</small>}</h3>
+  function block(key,label,index,image) {if(result.draft.exam&&!result.draft[key]&&!image)return null;return <section className="al-block">
+    <h3>{label} {key==="activity"&&result.draft.exam?<small>{result.draft.exam.count} consignas · {result.draft.exam.points} puntos</small>:null}{result.minutes?.length===4&&<small>{result.minutes[index]} min</small>}</h3>
     <p className="al-text" lang={language}>{result.draft[key]}</p>{image}
   </section>;}
   return <main aria-label="Agent Lab" tabIndex={0} className="agent-lab-scroll">

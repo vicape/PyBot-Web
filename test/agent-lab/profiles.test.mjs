@@ -20,7 +20,7 @@ test("optional context augments the built-in format, and exams have exactly the 
  assert.match(brief.classContext,/Solo vieron for/);
  const text=Object.fromEntries(DRAFT_FIELDS.map(k=>[k,"Contenido"]));
  const valid=[{prompt:"1. Primera consigna",solution:"Solución 1: Primera respuesta",points:4},{prompt:"Segunda consigna",solution:"Segunda respuesta",points:6}];
- const result=validateDraft(JSON.stringify({...text,examItems:valid}),p);
+ const result=validateDraft(JSON.stringify({...text,closing:"",development:"",examItems:valid}),p);
  assert.deepEqual(result.issues,[]);
  assert.equal(result.draft.exam.points,10);
  assert.match(result.draft.activity,/Primera consigna/);
