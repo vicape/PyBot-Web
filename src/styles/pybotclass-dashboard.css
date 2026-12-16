@@ -7292,3 +7292,32 @@
   color: var(--pbc-primary, #2563eb);
   font-weight: 650;
 }
+
+.pbc-type-progress > summary { cursor: pointer; font-weight: 600; }
+.pbc-type-progress__list {
+  list-style: none;
+  padding: 0;
+  margin: 0.65rem 0 0;
+  display: grid;
+  gap: 0.65rem;
+  max-width: 36rem;
+}
+.pbc-type-progress__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.2rem 0.75rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pbc-type-progress__track {
+  grid-column: 1 / -1;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--pbc-accent-soft, #eff6ff);
+  block-size: 0.4rem;
+}
+.pbc-type-progress__track > span {
+  display: block;
+  block-size: 100%;
+  background: var(--pbc-accent, #2563eb);
+}
