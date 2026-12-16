@@ -19,6 +19,7 @@ const dbName="rehearsal_"+randomBytes(6).toString("hex");
 const pgUri=`postgres://postgres:${password}@127.0.0.1:56442/${dbName}?sslmode=disable&options=-c%20search_path%3Dauth%2Cpublic`;
 const authOrigin="http://127.0.0.1:56443", restOrigin="http://127.0.0.1:56444";
 const workers=[];
+let uiGateway;
 let db;
 function launch(command,args,log,env){
   const child=spawn(command,args,{env:{...process.env,...env},stdio:["ignore","pipe","pipe"]});
@@ -105,7 +106,7 @@ try {
     await asAuth("/signup",payload);
     const session=await asAuth("/token?grant_type=password",payload);
     assert.ok(session.access_token && session.user?.id);
-    return [name,{id:session.user.id,authorization:"Bearer "+session.access_token}];
+    return [name,{id:session.user.id,authorization:"Bearer "+session.access_token,login:payload}];
   })));
   const {id:teacher}=named.teacher,{id:a}=named["learner-a"],{id:b}=named["learner-b"];
   const {rows:[{course,foreign_course,shared,private_activity}]}=await db.query("select gen_random_uuid() course,gen_random_uuid() foreign_course,gen_random_uuid() shared,gen_random_uuid() private_activity");
@@ -131,10 +132,37 @@ try {
   assert.equal((await read("learner-a","student",{authorization:""})).status,401);
   console.log(JSON.stringify({resultA:resultA.result,resultB:resultB.result,teacherRead:true,studentToTeacherDenied:true,
     separateCourseDenied:true,personalAssignmentDenied:true,invalidTokensDenied:true,appNoProvider:true}));
+  if(process.argv.includes("--ui")){
+    const { openRehearsalGateway }=await import(pathToFileURL(resolve(testRoot,"qa/learning-assistants/localGateway.mjs")));
+    const { Window }=await import("happy-dom");
+    const { build }=await import(pathToFileURL(resolve(testRoot,"node_modules/esbuild/lib/main.js")));
+    const entry=resolve(testRoot,"qa/learning-assistants/checkAuthenticatedUi.jsx");
+    const bundle=resolve(root,"learning-ui-check.mjs");
+    await build({entryPoints:[entry],outfile:bundle,bundle:true,format:"esm",platform:"browser",loader:{".css":"empty"},
+      define:{"process.env.NODE_ENV":"\"production\""}});
+    uiGateway=await openRehearsalGateway({authOrigin,restOrigin,courseId:course,publicLessonId:shared,evaluationId:private_activity});
+    const window=new Window({url:uiGateway.origin});
+    Object.assign(globalThis,{window,document:window.document,FormData:window.FormData});
+    const node=window.document.createElement("div");window.document.body.append(node);
+    const transport=async (path,data,token)=>{
+      const response=await fetch(uiGateway.origin+path,{method:"POST",signal:AbortSignal.timeout(5500),headers:{
+        "Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(data)});
+      const payload=await response.json();
+      if(!response.ok){const error=new Error(payload.error);error.status=response.status;throw error;}
+      return payload;
+    };
+    try{
+      const {testAuthenticatedUi}=await import(pathToFileURL(bundle));
+      const output=await testAuthenticatedUi({root:node,credentials:Object.fromEntries(Object.entries(named).map(([name,v])=>[name,v.login])),transport});
+      console.log(JSON.stringify(output));
+    }finally{await window.happyDOM.close();}
+  }
+
 } catch(e) {
   console.error(e.message);
   process.exitCode=1;
 } finally{
+  if(uiGateway)await uiGateway.close().catch(()=>{});
   if(db)await db.end().catch(()=>{});
   for(const w of workers.slice(1).reverse())w.kill("SIGTERM");
   if(workers[0]?.exitCode===null){

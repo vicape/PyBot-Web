@@ -17,7 +17,7 @@ const itemsInLesson = snapshot => {
 export async function localLearningAssistantRead({authOrigin,restOrigin,courseId,activityId,authorization,mode},request=fetch){
   if(process.env.VERCEL || process.env.NODE_ENV==="production" || !loopback.test(authOrigin) || !loopback.test(restOrigin))
     return fail(503);
-  if(!uuid.test(courseId) || !uuid.test(activityId) || !["teacher","student"].includes(mode))return fail(400);
+  if(!uuid.test(courseId) || !uuid.test(activityId) || !["teacher","student","auto"].includes(mode))return fail(400);
   if(typeof authorization!=="string" || !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization) || authorization.length>4000)
     return fail(401);
   const load = async (origin,path,query,options={})=>{
@@ -35,7 +35,8 @@ export async function localLearningAssistantRead({authOrigin,restOrigin,courseId
     const member=await load(restOrigin,"/course_members",{select:"role",course_id:"eq."+courseId,user_id:"eq."+id,limit:"1"});
     if(!member.ok)return fail(member.status>=500?502:403);
     const members=await member.json();
-    if(members[0]?.role!==mode)return fail(403);
+    const role=members[0]?.role;
+    if(!["teacher","student"].includes(role)||(mode!=="auto"&&role!==mode))return fail(403);
     const activity=await load(restOrigin,"/activities",{select:"id,content_snapshot",id:"eq."+activityId,course_id:"eq."+courseId,limit:"1"});
     if(!activity.ok)return fail(activity.status>=500?502:403);
     const activityRow=(await activity.json())[0];
@@ -43,7 +44,7 @@ export async function localLearningAssistantRead({authOrigin,restOrigin,courseId
     const ids=itemsInLesson(activityRow.content_snapshot);
     if(!ids)return fail(422);
     const completed = rows => new Set(rows.filter(r=>ids.has(r.snapshot_item_id)&&r.status==="completed").map(r=>r.snapshot_item_id)).size;
-    if(mode==="student"){
+    if(role==="student"){
       // Omit p_user_id; the database independently uses the validated token's auth.uid().
       const response=await rpc("get_activity_item_progress",{p_activity_id:activityId});
       if(!response.ok)return fail(response.status>=500?502:403);
