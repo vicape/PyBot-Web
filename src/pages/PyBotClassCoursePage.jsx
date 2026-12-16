@@ -232,6 +232,7 @@ export default function PyBotClassCoursePage() {
             {activeTab === "resumen" ? (
               <CourseSummaryTab
                 courseId={courseId}
+                courseTitle={course?.title}
                 mode={mode}
                 studentUserId={mode === COURSE_ACCESS_MODES.STUDYING && !superAdmin ? user?.id : null}
                 onGoActivities={mode === COURSE_ACCESS_MODES.STUDYING ? () => setTab("actividades") : undefined}
