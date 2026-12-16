@@ -1,0 +1,13 @@
+# Read-only revision binding rehearsal
+
+Run `node --test qa/revision-binding/bind-plan-lesson.test.mjs` with repository dependencies. It exercises the current `freezeSnapshotItem` on synthetic items and a simulated trusted server loader. No migration, production code path, or external calls.
+
+Audit:
+- `src/platform/contentApi.js` edits content item rows; the row UUID survives edits. `contentAssignApi.js` v3 copies the row UUID and JSON into the activity snapshot. Assignments today write from the browser and activity audiences can be added separately. Thus a UUID, client digest, activity timestamp, or the stored JSON alone is not proof of a trusted original revision.
+- `AssignedContentSnapshotViewer.jsx` gets inline reading text from body, then instructions/prompt fallbacks; settings can affect requiredness and completion. This QA slice accepts only body-only readings with default completion and an explicit boolean required flag (or default). It leaves videos, URLs/attachments, structured documents, and other resource types unavailable.
+- The trusted loader contract starts with authenticated course teacher status, then verifies ownership and authoritative library ancestry in the same transaction. The preview branch deliberately does not implement the real database adapter. Treat only author-selected materials as part of the plan; the read ACL never supplies the denominator.
+- Comparing assignment snapshot facts to origin ignores item ordering alone, but not text, title, requiredness or changed effective completion semantics. Identical content under a distinct locally owned copy has a distinct identity. A caller cannot override either digest.
+- A durable server-owned registry must freeze and bind all eligible rows transactionally when creating the activity and its audience. Treat pre-existing assignments as unverified unless separately attested; merely matching today's editable source is not sufficient evidence of what was taught before. A concurrent publication or material edit must fail or use a consistently locked revision.
+- The earlier SQL course-plan lab hashed a fixture payload using PostgreSQL JSONB text. This JS rehearsal hashes a fixed wire projection and is not wire-compatible by default. Choose one canonical representation on the trusted writer, use it for both publication and assignment, and add conformance fixtures before connecting either lab. Do not backfill or reset progress when evidence is missing.
+
+Production gates: trusted same-transaction writer and least-privilege reads, explicit teacher plan confirmation, genuine tested payload formats including non-text/mutable media, integration across reports and UI, RLS and rollover/rollback tests. The existing course view remains unchanged.
