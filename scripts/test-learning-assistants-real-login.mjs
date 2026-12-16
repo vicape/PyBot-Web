@@ -127,7 +127,8 @@ try {
   assert.equal((await read("learner-a","teacher")).status,403);
   assert.equal((await read("learner-b","student",{activityId:private_activity})).status,403);
   assert.equal((await read("teacher","teacher",{courseId:foreign_course})).status,403);
-  assert.equal((await read("teacher","teacher",{activityId:private_activity})).status,422);
+  assert.deepEqual(await read("teacher","teacher",{activityId:private_activity}),
+    {status:200,result:{scope:"targeted-assigned-lesson",learners:1,completedAll:0}});
   assert.equal((await read("learner-a","student",{authorization:"Bearer no.valid.token"})).status,401);
   assert.equal((await read("learner-a","student",{authorization:""})).status,401);
   console.log(JSON.stringify({resultA:resultA.result,resultB:resultB.result,teacherRead:true,studentToTeacherDenied:true,

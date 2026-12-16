@@ -56,19 +56,37 @@ export async function localLearningAssistantRead({authOrigin,restOrigin,courseId
     if(!response.ok)return fail(response.status>=500?502:403);
     const data=await response.json();
     if(data.ok!==true||!Array.isArray(data.students)||!Array.isArray(data.progress))return fail(403);
-    // The teaching overview contains broader information. Return only counts for a course-wide lesson.
-    // Do not assume group/individual assignments are available to all course members.
+    // Limit the denominator to the roster members actually assigned. Under RLS
+    // only a teacher for this activity can see the complete assignee list.
     const hasAssignees=await rpc("activity_has_assignees",{p_activity_id:activityId});
     if(!hasAssignees.ok)return fail(hasAssignees.status>=500?502:403);
-    if(await hasAssignees.json()!==false)return fail(422);
+    const restricted=await hasAssignees.json();
+    if(typeof restricted!=="boolean")return fail(422);
+    let visibleRoster=data.students;
+    if(restricted){
+      const list=await load(restOrigin,"/activity_assignees",{
+        select:"user_id",activity_id:"eq."+activityId,order:"user_id.asc",
+      },{headers:{Prefer:"count=exact"}});
+      if(!list.ok)return fail(list.status>=500?502:403);
+      const rows=await list.json();
+      const range=list.headers.get("content-range")?.match(/^0-(\d+)\/(\d+)$/);
+      // Never widen a targeted assignment to the whole class on missing,
+      // inaccessible, truncated or inconsistent data.
+      if(!Array.isArray(rows)||!rows.length||!range||Number(range[1])!==rows.length-1||
+        Number(range[2])!==rows.length||rows.some(row=>typeof row?.user_id!=="string"||!uuid.test(row.user_id)))
+        return fail(422);
+      const assigned=new Set(rows.map(row=>row.user_id));
+      if(assigned.size!==rows.length)return fail(422);
+      visibleRoster=data.students.filter(student=>assigned.has(student.user_id));
+    }
     const byLearner=new Map();
     for(const row of data.progress) {
       if(row.activity_id!==activityId)continue;
       if(!byLearner.has(row.user_id))byLearner.set(row.user_id,[]);
       byLearner.get(row.user_id).push(row);
     }
-    return {status:200,result:{scope:"course-wide-assigned-lesson",
-      learners:data.students.length,completedAll:data.students.filter(s=>ids.size>0&&completed(byLearner.get(s.user_id)||[])===ids.size).length}};
+    return {status:200,result:{scope:restricted?"targeted-assigned-lesson":"course-wide-assigned-lesson",
+      learners:visibleRoster.length,completedAll:visibleRoster.filter(s=>ids.size>0&&completed(byLearner.get(s.user_id)||[])===ids.size).length}};
   } catch {
     return fail(502);
   }

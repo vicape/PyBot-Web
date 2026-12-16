@@ -32,7 +32,7 @@ export default function AuthenticatedRehearsal({transport}){
       setHint({...next,resource});
     });
   }
-  const teacher=profile?.scope==="course-wide-assigned-lesson";
+  const teacher=["course-wide-assigned-lesson","targeted-assigned-lesson"].includes(profile?.scope);
   return <main className="agent-lab-scroll" aria-label="Prueba autenticada de PyClass">
     <div className="al-shell">
       <header className="al-header"><div><p className="al-eyebrow">PyClass · Solo prueba local</p><h1>{!profile?"Entrá a la prueba de PyClass":teacher?"Asistente docente":"Tutor del alumno"}</h1>
