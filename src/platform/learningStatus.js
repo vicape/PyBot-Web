@@ -572,6 +572,6 @@ export function buildStudentActivityLearningSummaries({
       engagementAvailable,
     });
 
-    return { student, learning, activityPerformance, itemScoresById };
+    return { student, learning, activityPerformance, itemScoresById, activityEvaluationStatus: sub?.status ?? null };
   });
 }
