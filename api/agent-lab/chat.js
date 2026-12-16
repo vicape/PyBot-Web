@@ -8,6 +8,7 @@ import { fetchStudyPage, selectStudyText } from "../../server/agentLabStudyReade
 import { routeStudyDraft, makeTeachingBrief, buildReviewInput, parseReview, REVIEW_RULES, runUsage } from "../../src/lib/agentLabWorkflow.js";
 import { readActiveProfiles } from "../../server/agentLabProfilesStore.js";
 import { checkedStudyTopics } from "../../src/lib/agentLabStudy.js";
+import { runLearningPilot } from "../../server/learningAssistantsPilot.js";
 
 const MAX_OUTPUT_TOKENS = 4200;
 const windows = new Map();
@@ -78,6 +79,20 @@ export default async function handler(req, res) {
   const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0];
   if (!allow(ip)) return res.status(429).json({ error: "Límite de 5 solicitudes por minuto alcanzado" });
   const key = process.env.GROQ_API_KEY;
+  if (req.body?.operation === "learning-assistants-pilot") {
+    const demo = await runLearningPilot(req.body, async input => {
+      if (!key) return null;
+      const model = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
+      const agent = new Agent({id:"pyclass-hint-selection-pilot",name:"PyClass hint selection (synthetic)",
+        maxRetries:0,model:safeModel(createLabGroq(key)(model)),
+        instructions:"Elegí la mejor de dos pistas ya escritas para la dificultad indicada. Respondé únicamente 1 o 2. Nunca generes otra pista ni una solución."});
+      const result = await agent.generate(JSON.stringify(input),{maxSteps:1,maxRetries:0,
+        modelSettings:{maxOutputTokens:240},abortSignal:AbortSignal.timeout(6500),
+        providerOptions:supportsStrict(model)?{groq:{reasoningEffort:"low"}}:undefined});
+      return /^[12]$/.test(result.text?.trim()) ? Number(result.text.trim())-1 : null;
+    });
+    return demo ? res.status(200).json(demo) : res.status(400).json({error:"La consulta no pertenece al curso ficticio."});
+  }
   if (!key) return res.status(503).json({ error: "Agent Lab requiere GROQ_API_KEY en Vercel" });
   if (req.body?.operation === "analyze-study") {
     const model = process.env.GROQ_MODEL || "openai/gpt-oss-20b";

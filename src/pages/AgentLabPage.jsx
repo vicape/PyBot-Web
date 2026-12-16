@@ -5,6 +5,7 @@ import { profileAuthorization } from "../lib/agentLabProfileClient.js";
 import AgentLabProfileEditor from "./AgentLabProfileEditor.jsx";
 import { labSetup } from "../lib/agentLabProfiles.js";
 import AgentLabStudyPanel from "./AgentLabStudyPanel.jsx";
+import AgentLabAssistantsPilot from "./AgentLabAssistantsPilot.jsx";
 
 const BLANK={type:"",subject:"",topic:"",level:"",language:"",hours:"",minutes:"",maxWords:"",customType:"",customLanguage:"",objective:"",classContext:"",questionCount:"",points:"",images:"none",imageQuery:""};
 const EMPTY_SOURCE={title:"",text:"",url:""};
@@ -19,6 +20,10 @@ function Input({ label, ...props }) { return <label>{label}<input {...props}/></
 function Select({ label, children, ...props }) { return <label>{label}<select {...props}>{children}</select></label>; }
 
 export default function AgentLabPage() {
+  return new URLSearchParams(location.search).get("asistentes")==="1"
+    ? <AgentLabAssistantsPilot/> : <AgentLabMaterials/>;
+}
+function AgentLabMaterials() {
   const [p,setP]=useState(BLANK), [notes,setNotes]=useState(""), [sources,setSources]=useState([]);
   const [uploads,setUploads]=useState([]), [result,setResult]=useState(null), [hidden,setHidden]=useState([]);
   const [error,setError]=useState(""), [busy,setBusy]=useState(false), [failedPhotos,setFailedPhotos]=useState([]);
