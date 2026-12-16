@@ -795,7 +795,7 @@ export default function CourseActivitiesTab({
         </PbcFormPanel>
       ) : null}
 
-      <CourseContentProgressPanel courseId={courseId} />
+      <CourseContentProgressPanel key={courseId} courseId={courseId} />
     </>
   );
 }

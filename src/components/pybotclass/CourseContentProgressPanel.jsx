@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { fetchActivityProgressAudience, selectActivityProgressStudents } from "../../platform/activityAudience.js";
 import { listSnapshotItems } from "../../platform/activityItemProgress.js";
 import {
   buildStudentActivityLearningSummaries,
@@ -22,6 +23,7 @@ export default function CourseContentProgressPanel({ courseId }) {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [selectedActivityId, setSelectedActivityId] = useState("");
+  const [audienceResult, setAudienceResult] = useState(null);
   const [selectedStudentId, setSelectedStudentId] = useState("");
 
   useEffect(() => {
@@ -64,20 +66,35 @@ export default function CourseContentProgressPanel({ courseId }) {
     }
   }, [activities, selectedActivityId]);
 
+  const activityId = selectedActivity?.id;
+  const audience = audienceResult?.courseId === courseId && audienceResult?.activityId === activityId
+    ? audienceResult.value : null;
+  const audienceAvailable = audience && audience.scope !== "unknown";
+
+  useEffect(() => {
+    if (!courseId || !activityId) return;
+    let active = true;
+    setAudienceResult(null);
+    fetchActivityProgressAudience(courseId, activityId).then((value) => {
+      if (active) setAudienceResult({ courseId, activityId, value });
+    });
+    return () => { active = false; };
+  }, [courseId, activityId]);
+
   const studentSummaries = useMemo(() => {
-    if (!selectedActivity) return [];
+    if (!selectedActivity || !audienceAvailable) return [];
     const engagementAvailable =
       overview?.missingLearningStatusRpc !== true && overview?.engagementUnavailable !== true;
     return buildStudentActivityLearningSummaries({
       activity: selectedActivity,
-      students,
+      students: selectActivityProgressStudents(students, audience),
       progressRows: overview?.progress || [],
       engagementRows: overview?.engagement || [],
       submissionRows: overview?.submissions || [],
       itemSubmissionRows: overview?.item_submissions || [],
       engagementAvailable,
     });
-  }, [selectedActivity, students, overview]);
+  }, [selectedActivity, students, overview, audience, audienceAvailable]);
 
   const drillStudent = studentSummaries.find((s) => s.student.user_id === selectedStudentId);
 
@@ -149,6 +166,13 @@ export default function CourseContentProgressPanel({ courseId }) {
         </p>
       ) : null}
 
+      {!audience ? (
+        <p className="auth-card__muted" role="status">Comprobando a quiénes se asignó…</p>
+      ) : !audienceAvailable ? (
+        <p className="auth-card__muted" role="status">Progreso no disponible: no se pudo confirmar a quiénes se asignó.</p>
+      ) : !studentSummaries.length ? (
+        <p className="auth-card__muted">No hay alumnos asignados en el curso.</p>
+      ) : (
       <div className="pbc-table-wrap">
         <table className="pbc-table">
           <thead>
@@ -185,6 +209,7 @@ export default function CourseContentProgressPanel({ courseId }) {
           </tbody>
         </table>
       </div>
+      )}
 
       {drillStudent ? (
         <div className="pbc-stack" style={{ marginTop: "1rem" }}>
