@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchActivityProgressAudience, selectActivityProgressStudents } from "../../platform/activityAudience.js";
+import { deriveAssignedProgressMetrics } from "../../platform/assignedProgressMetrics.js";
 import { listSnapshotItems } from "../../platform/activityItemProgress.js";
 import {
   buildStudentActivityLearningSummaries,
@@ -97,6 +98,9 @@ export default function CourseContentProgressPanel({ courseId }) {
   }, [selectedActivity, students, overview, audience, audienceAvailable]);
 
   const drillStudent = studentSummaries.find((s) => s.student.user_id === selectedStudentId);
+  const assignedMetrics = useMemo(() => drillStudent
+    ? deriveAssignedProgressMetrics(listSnapshotItems(selectedActivity.content_snapshot), drillStudent.learning.items)
+    : null, [drillStudent, selectedActivity]);
 
   if (loading) return <PbcLoading label="Cargando progreso…" />;
   if (err) return <p className="pbc-alert pbc-alert--error">{err}</p>;
@@ -146,7 +150,7 @@ export default function CourseContentProgressPanel({ courseId }) {
 
       {selectedActivity ? (
         <p className="auth-card__muted" style={{ marginTop: 0 }}>
-          Promedio progreso:{" "}
+          Promedio de progreso obligatorio:{" "}
           <strong>
             {(() => {
               const withReq = studentSummaries.filter(
@@ -178,7 +182,7 @@ export default function CourseContentProgressPanel({ courseId }) {
           <thead>
             <tr>
               <th>{"Alumno"}</th>
-              <th>{"Progreso"}</th>
+              <th>{"Progreso obligatorio"}</th>
               <th>{"Tiempo activo"}</th>
               <th>{"Rendimiento"}</th>
               <th />
@@ -225,12 +229,26 @@ export default function CourseContentProgressPanel({ courseId }) {
             </button>
           </h3>
           <p className="auth-card__muted" style={{ marginTop: 0 }}>
-            Progreso {formatProgressDisplay(drillStudent.learning.content.progress)}
-            {" · "}
             Tiempo activo {formatEngagementDisplay(drillStudent.learning.content.engagement)}
             {" · "}
             Rendimiento {formatPerformanceDisplay(drillStudent.learning.content.performance)}
           </p>
+          {assignedMetrics ? (
+            <dl className="auth-card__muted" style={{ margin: 0, display: "flex", gap: "0.5rem 1.5rem", flexWrap: "wrap" }}>
+              {[
+                ["Contenido habilitado", assignedMetrics.enabled],
+                ["Obligatorio", assignedMetrics.required],
+                ["Opcional", assignedMetrics.optional],
+              ].map(([label, metric]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd style={{ margin: 0 }}><strong>
+                    {metric.percent === null ? "No aplica" : `${metric.completed}/${metric.total} · ${metric.percent}%`}
+                  </strong></dd>
+                </div>
+              ))}
+            </dl>
+          ) : <p className="auth-card__muted">Desglose de contenido no disponible.</p>}
           {Object.values(drillStudent.learning.units).map((u) => (
             <div key={u.unitId || "u"} className="pbc-content-reader__unit">
               <strong>
