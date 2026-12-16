@@ -27,6 +27,7 @@ import {
   itemSubmissionVersionLabel,
 } from "../../platform/activityItemSubmissions.js";
 import { ContentOpenRow, ContentPath, useContentHeading } from "./ContentPath.jsx";
+import AssignedVideoPlayer from "./AssignedVideoPlayer.jsx";
 import { normalizeReadOnlyFencedCode } from "./normalizeReadOnlyFencedCode.js";
 
 export function ReadOnlyDoc({ docKey, initialContent }) {
@@ -239,7 +240,8 @@ function SnapshotItemCard({
 
       {videoUrl && interactive ? (
         <div className="pbc-content-reader__item-media" style={{ marginTop: "0.5rem" }}>
-          <video
+          <AssignedVideoPlayer
+            key={videoUrl}
             controls
             src={videoUrl}
             style={{ maxWidth: "100%", maxHeight: 320 }}
