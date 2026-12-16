@@ -20,3 +20,9 @@ Ruta en la vista previa privada: `/agent-lab?asistentes=1`. Agent Lab conserva s
 ## Pruebas y reversión
 
 `node --test test/agent-lab/*.test.mjs`. Para volver al estado anterior se puede revertir el cambio en la rama de vista previa; no hay migraciones ni escrituras que revertir.
+
+### Verificación complementaria de permisos
+
+Se verificaron 73 migraciones del repositorio en Postgres desechable local y se ejecutó `supabase/tests/learning_assistants_isolation.sql`. Los registros son transaccionales y se revierten. Las aserciones cubren: docente de su propio curso, rechazo entre cursos, restricciones de la asignación individual, dos alumnos con avances independientes, rechazo de acceso directo entre alumnos y una persona que actúa de alumna en un curso y docente en otro. El entorno simula localmente el rol `authenticated` y las funciones de identidad de Supabase; **no es una prueba de login, token real ni integración HTTP**.
+
+Para repetirlo, copiar `scripts/test-learning-assistants-isolation.mjs` a una carpeta temporal, instalar allí `@electric-sql/pglite@0.6.3` y pasar como argumento la raíz de una copia del repositorio. No agrega dependencias a PyClass ni toca ningún proyecto alojado.
