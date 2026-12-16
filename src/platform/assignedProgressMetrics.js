@@ -40,3 +40,24 @@ export function deriveAssignedProgressMetrics(snapshotItems, learningItems) {
     byType: Object.fromEntries([...byType].map(([type, bucket]) => [type, finish(bucket)])),
   };
 }
+
+export const ASSIGNED_PROGRESS_TYPES = Object.freeze([
+  ["material", "Lecturas"], ["video", "Videos"], ["exercise", "Ejercicios"],
+  ["assignment", "Trabajos"], ["quiz", "Cuestionarios"], ["assessment", "Evaluaciones"],
+  ["example", "Ejemplos"], ["other", "Otros recursos"],
+]);
+
+/** Labels and grouped legacy types are shared by the panel and report. */
+export function listAssignedProgressTypes(byType) {
+  if (!byType) return [];
+  const known = new Set(ASSIGNED_PROGRESS_TYPES.filter(([id]) => id !== "other").map(([id]) => id));
+  const other = newBucket();
+  for (const [id, metric] of Object.entries(byType)) {
+    if (known.has(id)) continue;
+    other.completed += metric.completed;
+    other.total += metric.total;
+  }
+  return ASSIGNED_PROGRESS_TYPES.map(([id, label]) => ({
+    id, label, metric: id === "other" ? finish(other) : Object.hasOwn(byType, id) ? byType[id] : null,
+  })).filter(({ metric }) => metric?.total > 0);
+}

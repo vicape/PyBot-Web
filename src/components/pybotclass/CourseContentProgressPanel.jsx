@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import AssignedProgressByType from "./AssignedProgressByType.jsx";
 import { Link } from "react-router-dom";
 import { fetchActivityProgressAudience, selectActivityProgressStudents } from "../../platform/activityAudience.js";
+import { buildAssignedProgressCsv, downloadAssignedProgressCsv } from "../../platform/assignedProgressCsv.js";
 import { deriveAssignedProgressMetrics } from "../../platform/assignedProgressMetrics.js";
 import { listSnapshotItems } from "../../platform/activityItemProgress.js";
 import {
@@ -20,8 +21,9 @@ import {
  * Teacher overview: Progress · Active time · Performance (Point 6).
  * Drill-down: activity → student → unit/lesson/item.
  */
-export default function CourseContentProgressPanel({ courseId }) {
+export default function CourseContentProgressPanel({ courseId, courseTitle }) {
   const [overview, setOverview] = useState(null);
+  const [consultedAt, setConsultedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [selectedActivityId, setSelectedActivityId] = useState("");
@@ -45,7 +47,10 @@ export default function CourseContentProgressPanel({ courseId }) {
         return;
       }
       if (error) setErr(error);
-      else setOverview(data);
+      else {
+        setOverview(data);
+        setConsultedAt(new Date());
+      }
       setLoading(false);
     })();
     return () => {
@@ -102,6 +107,18 @@ export default function CourseContentProgressPanel({ courseId }) {
   const assignedMetrics = useMemo(() => drillStudent
     ? deriveAssignedProgressMetrics(listSnapshotItems(selectedActivity.content_snapshot), drillStudent.learning.items)
     : null, [drillStudent, selectedActivity]);
+
+  const canExport = Boolean(audienceAvailable && studentSummaries.length && Array.isArray(overview?.progress));
+  function downloadProgress() {
+    if (!canExport) return;
+    const now = new Date();
+    const csv = buildAssignedProgressCsv({
+      courseTitle, activityTitle: selectedActivity.title, consultedAt, generatedAt: now,
+      snapshotItems: listSnapshotItems(selectedActivity.content_snapshot),
+      summaries: studentSummaries,
+    });
+    downloadAssignedProgressCsv(csv, now);
+  }
 
   if (loading) return <PbcLoading label="Cargando progreso…" />;
   if (err) return <p className="pbc-alert pbc-alert--error">{err}</p>;
@@ -168,6 +185,14 @@ export default function CourseContentProgressPanel({ courseId }) {
           <Link className="pbc-btn pbc-btn--ghost pbc-btn--sm" to={`/actividad/${selectedActivity.id}`}>
             Abrir actividad
           </Link>
+          {canExport && (
+            <>
+              {" "}
+              <button type="button" className="pbc-btn pbc-btn--ghost pbc-btn--sm" onClick={downloadProgress}>
+                Descargar informe CSV
+              </button>
+            </>
+          )}
         </p>
       ) : null}
 
