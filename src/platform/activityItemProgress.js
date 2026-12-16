@@ -298,7 +298,7 @@ export async function fetchActivityItemProgress(activityId, userId = null) {
   const payload = data && typeof data === "object" ? data : {};
   if (payload.ok === false) return { rows: [], map: {}, error: payload.error || "forbidden" };
   const rows = Array.isArray(payload.rows) ? payload.rows : Array.isArray(data) ? data : [];
-  return { rows, map: progressRowsToMap(rows), error: null };
+  return { rows, map: progressRowsToMap(rows), error: null, verified: payload.ok === true && Array.isArray(payload.rows) };
 }
 
 /**
