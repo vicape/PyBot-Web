@@ -28,6 +28,7 @@ import {
 } from "../../platform/activityItemSubmissions.js";
 import { ContentOpenRow, ContentPath, useContentHeading } from "./ContentPath.jsx";
 import AssignedVideoPlayer from "./AssignedVideoPlayer.jsx";
+import AssignedReadingText from "./AssignedReadingText.jsx";
 import { normalizeReadOnlyFencedCode } from "./normalizeReadOnlyFencedCode.js";
 
 export function ReadOnlyDoc({ docKey, initialContent }) {
@@ -232,7 +233,9 @@ function SnapshotItemCard({
         ) : null}
       </div>
 
-      {item.content?.body || item.content?.instructions || item.content?.prompt ? (
+      {item.type === "material" || item.type === "example" ? (
+        <AssignedReadingText item={item} />
+      ) : item.content?.body || item.content?.instructions || item.content?.prompt ? (
         <p className="auth-card__muted" style={{ margin: "0.35rem 0 0", whiteSpace: "pre-wrap" }}>
           {item.content.body || item.content.instructions || item.content.prompt}
         </p>
