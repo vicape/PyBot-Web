@@ -2,7 +2,9 @@ import { Agent } from "@mastra/core/agent";
 import { createGroq } from "@ai-sdk/groq";
 import { prepareLabRequest, modelBrief, DRAFT_INSTRUCTIONS, validateDraft, expandValidatedDraft } from "../../src/lib/agentLabDraft.js";
 import { labImages } from "../../src/lib/agentLabImages.js";
-import { fetchStudyPage, TEXT_LIMIT } from "../../server/agentLabStudyReader.js";
+import { fetchStudyPage, selectStudyText } from "../../server/agentLabStudyReader.js";
+import { routeStudyDraft, makeTeachingBrief, buildReviewInput, parseReview, REVIEW_RULES, runUsage } from "../../src/lib/agentLabWorkflow.js";
+import { readActiveProfiles } from "../../server/agentLabProfilesStore.js";
 import { checkedStudyTopics } from "../../src/lib/agentLabStudy.js";
 
 const MAX_OUTPUT_TOKENS = 4200;
@@ -47,11 +49,11 @@ export default async function handler(req, res) {
     let source;
     try {
       const supplied = typeof req.body.text === "string" ? req.body.text.trim() : "";
-      if (supplied) source = {text:supplied.slice(0,TEXT_LIMIT),partial:!!req.body.partial||supplied.length>TEXT_LIMIT,title:String(req.body.title||"Material adjunto").slice(0,160)};
+      if (supplied) {const selected=selectStudyText(supplied.slice(0,55000),{query:String(req.body.query||"").slice(0,1250),type:req.body.type});source={...selected,partial:!!req.body.partial||selected.partial,title:String(req.body.title||"Material adjunto").slice(0,160)};}
       else if (typeof req.body.url === "string" && req.body.url.length<=1500) {
         const pageStart=Number(req.body.pageStart||1),pageEnd=Number(req.body.pageEnd||0);
         if(!Number.isSafeInteger(pageStart)||pageStart<1||!Number.isSafeInteger(pageEnd)||(pageEnd&&pageEnd<pageStart))return res.status(400).json({error:"Revisá el rango de páginas del PDF."});
-        source = await fetchStudyPage(req.body.url,{query:String(req.body.query||"").slice(0,1250),pageStart,pageEnd});
+        source = await fetchStudyPage(req.body.url,{query:String(req.body.query||"").slice(0,1250),type:req.body.type,pageStart,pageEnd});
       }
       else return res.status(400).json({error:"Agregá un enlace público o un fragmento de estudio."});
     } catch (e) {
@@ -85,7 +87,8 @@ export default async function handler(req, res) {
   if ((!guided && !message) || message.length > 2500) return res.status(400).json({ error: "Escribí una consigna de hasta 2500 caracteres" });
   const compact = req.body?.compact === true;
   const model = process.env.GROQ_MODEL || "openai/gpt-oss-20b";
-  const tokenLimit=guided?.lengthTarget>900?5500:MAX_OUTPUT_TOKENS;
+  const tokenLimit=guided?.lengthTarget>900?4500:MAX_OUTPUT_TOKENS;
+  const started=Date.now();
   try {
     const groq = createGroq({ apiKey: key });
     if(guided&&req.body.expand&&req.body.prior&&guided.lengthTarget){
@@ -101,6 +104,9 @@ export default async function handler(req, res) {
       const validated=expandValidatedDraft(extra.text||"",original,guided);
       return res.status(200).json({...validated,maxWords:guided.maxWords,lengthTarget:guided.lengthTarget,minWords:guided.minWords});
     }
+    const route=routeStudyDraft(guided,req.body.pilotMode);
+    const profile=guided?.profiled?await readActiveProfiles(req.headers.authorization,guided.type,req.body.testRevision):null;
+    if(req.body.testRevision&&!profile?.testing)return res.status(403).json({error:"No pude usar esa versión de prueba. Revisá la sesión y el tipo de material."});
     const agent = new Agent({
       id: "pyclass-educational-pilot",
       maxRetries: 0,
@@ -108,7 +114,7 @@ export default async function handler(req, res) {
       instructions: guided ? DRAFT_INSTRUCTIONS : "Sos el asistente docente de PyClass, una plataforma educativa para cualquier materia. Respondé en español claro, adaptado a la edad, materia y duración pedidas. Para una lección, distinguí objetivos observables, apertura, desarrollo, actividad del alumnado y cierre o evaluación. Si hay lagunas o datos inciertos, marcá qué falta verificar; no inventes hechos, citas ni fuentes. Preparás borradores: no publicás ni pedís nombres, notas u otros datos de estudiantes. Entregá primero todos los componentes solicitados y ajustá la extensión antes que omitir el cierre. " + (compact ? "Redactá una versión completa y compacta de hasta 450 palabras. No omitas la actividad ni el cierre si fueron solicitados." : "Para una sola clase, apuntá a unas 700 palabras como máximo, salvo pedido explícito de otro formato."),
       model: guided?withJsonOutput(groq(model)):groq(model),
     });
-    const result = await agent.generate(guided ? modelBrief(guided) : message, {
+    const result = await agent.generate(guided ? (guided.profiled?makeTeachingBrief(guided,modelBrief(guided),{profile,route}):modelBrief(guided)) : message, {
       maxSteps: 1,
       modelSettings: { maxOutputTokens: tokenLimit },
       providerOptions: /^openai\/gpt-oss-(20|120)b$/.test(model) ? { groq: { reasoningEffort: "low" } } : undefined,
@@ -120,8 +126,23 @@ export default async function handler(req, res) {
     const truncated = finishReason === "length" || (usage?.outputTokens ?? usage?.completionTokens ?? 0) >= tokenLimit;
     if (guided) {
       const validated = validateDraft(text, guided, truncated);
+      const workflow={route,calls:1,tokens:runUsage(usage),review:route==="directo"?"no aplica":"pendiente",profiles:profile?.versions||[],testing:profile?.testing===true};
+      if(route==="especialistas"&&validated.draft){
+        const reviewInput=buildReviewInput(guided,validated.draft,usage);
+        if(reviewInput){
+          try {
+            workflow.calls++;
+            const reviewer=new Agent({id:"pyclass-teaching-review",name:"PyClass teaching reviewer",maxRetries:0,model:withJsonOutput(groq(model)),instructions:REVIEW_RULES});
+            const reviewed=await reviewer.generate(reviewInput,{maxSteps:1,modelSettings:{maxOutputTokens:650},providerOptions:/^openai\/gpt-oss-(20|120)b$/.test(model)?{groq:{reasoningEffort:"low"}}:undefined,abortSignal:AbortSignal.timeout(8000)});
+            const reviewedResult=parseReview(reviewed.text||"");
+            workflow.tokens+=runUsage(reviewed.usage);
+            if(reviewedResult){workflow.review=reviewedResult.findings.length||reviewedResult.question?"observaciones":"sin observaciones";workflow.question=reviewedResult.question;validated.issues.push(...reviewedResult.findings);if(reviewedResult.question)validated.issues.push(reviewedResult.question);}
+          }catch{ /* Do not retry or discard the draft if the optional reviewer is rate limited. */ }
+        }
+      }
+      workflow.ms=Date.now()-started;
       const pictures = validated.draft && guided.searchImage ? await labImages(guided.imageQuery) : {images:[],imageStatus:"off"};
-      return res.status(200).json({ ...validated, ...pictures, truncated, usage, sources: guided.sources,
+      return res.status(200).json({ ...validated, ...pictures, truncated, usage, workflow, sources: guided.sources,
         minutes: guided.type === "lesson" ? guided.minutes : [], language: guided.language, type:guided.type, maxWords: guided.maxWords, lengthTarget:guided.lengthTarget, minWords:guided.minWords, studyReference:guided.reference });
     }
     if (!text && !truncated) {

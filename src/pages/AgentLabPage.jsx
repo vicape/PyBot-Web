@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { TYPES, LANGS, detectParameters } from "../lib/agentLabDraft.js";
 import "./agent-lab.css";
+import { profileAuthorization } from "../lib/agentLabProfileClient.js";
+import AgentLabProfileEditor from "./AgentLabProfileEditor.jsx";
 import { labSetup } from "../lib/agentLabProfiles.js";
 import AgentLabStudyPanel from "./AgentLabStudyPanel.jsx";
 
@@ -20,7 +22,7 @@ export default function AgentLabPage() {
   const [p,setP]=useState(BLANK), [notes,setNotes]=useState(""), [sources,setSources]=useState([]);
   const [uploads,setUploads]=useState([]), [result,setResult]=useState(null), [hidden,setHidden]=useState([]);
   const [error,setError]=useState(""), [busy,setBusy]=useState(false), [failedPhotos,setFailedPhotos]=useState([]);
-  const [last,setLast]=useState(null);
+  const [last,setLast]=useState(null),[testProfile,setTestProfile]=useState(null);
   const [study,setStudy]=useState({active:false,ready:false,topics:[],strict:true});
   const detected=detectParameters(notes);
   const effectiveType=p.type||detected.type||"lesson";
@@ -63,15 +65,18 @@ export default function AgentLabPage() {
     if(!compact&&!expand) {setResult(null);setHidden([]);setLast(data);}
     try {
       const {localImages,...payload}=data;
+      const authorization=await profileAuthorization();
+      const testRevision=testProfile&&(testProfile.scope==="common"||testProfile.scope===effectiveType)?testProfile.id:undefined;
+      const pilotMode=new URLSearchParams(location.search).get("piloto")==="directo"?"directo":undefined;
       const send=async body=>{
-        const response=await fetch("/api/agent-lab/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        const response=await fetch("/api/agent-lab/chat",{method:"POST",headers:{"Content-Type":"application/json",...(authorization?{Authorization:authorization}:{})},body:JSON.stringify({...body,pilotMode,testRevision})});
         const r=await response.json();
         if(!response.ok)throw new Error(r.error||"No se pudo generar la ficha.");
         return r;
       };
       const base=expand?result:await send({...payload,compact});
       setResult({...base,localImages});
-      if(base.tooShort&&base.draft&&payload.parameters.type!=="assessment"){
+      if(base.tooShort&&base.draft&&payload.parameters.type!=="assessment"&&base.workflow?.route!=="especialistas"){
         try {
           const next=await send({...payload,expand:true,prior:base.draft});
           if(next.words>base.words)setResult({...base,...next,localImages});
@@ -112,7 +117,7 @@ export default function AgentLabPage() {
       {settings.longExam&&<p className="al-warning" role="status">Es una evaluación larga. PyClass va a respetar los {settings.duration} minutos solicitados. Podés cambiarlos en Ajustes.</p>}
       <details ref={materials} className="al-disclosure">
         <summary>{study.ready?"Material agregado":"Agregar material"} <small>{study.ready?study.title:"Opcional"}</small></summary>
-        <AgentLabStudyPanel onScope={setStudy} busy={busy} assessment={isAssessment} query={p.topic+" "+notes} suggestedUrl={suggestedUrl}/>
+        <AgentLabStudyPanel onScope={setStudy} busy={busy} assessment={isAssessment} type={effectiveType} query={p.topic+" "+notes} suggestedUrl={suggestedUrl}/>
         <details open={sources.length>0||undefined}><summary>Incluir un texto para entregar al alumno</summary>
         {sources.map((s,index)=><fieldset className="al-source" key={index}><legend>Fuente {String.fromCharCode(65+index)}</legend>
           <div className="al-grid">{["title","url"].map((k)=><Input key={k} label={k==="title"?"Título":"Enlace HTTPS (opcional)"} value={s[k]} maxLength={k==="title"?160:700} onChange={e=>setSources(list=>list.map((a,i)=>i===index?{...a,[k]:e.target.value}:a))}/>)}</div>
@@ -145,6 +150,7 @@ export default function AgentLabPage() {
           <p className="al-note">Se envía a Openverse solo esta búsqueda o el tema, no la consigna ni las fuentes. Búsqueda hecha con Openverse: no implica su aval.</p></>}
 
       </details>
+      {testProfile&&<p className="al-note">Probando un perfil sin activarlo{testProfile.scope!=="common"&&testProfile.scope!==effectiveType?" · elegí "+TYPES[testProfile.scope]:""}. <button type="button" className="al-tertiary" onClick={()=>setTestProfile(null)}>Volver a perfiles activos</button></p>}
       <button type="submit" className="al-primary" disabled={busy}>{busy?"Generando…":"Generar borrador"}</button>
     </form>
     {error&&<p role="alert" className="al-warning">{error}</p>}
@@ -153,6 +159,8 @@ export default function AgentLabPage() {
       {result.draft&&<button type="button" className="al-tertiary" onClick={()=>{end.current?.focus({preventScroll:true});end.current?.scrollIntoView({block:"center"});}}>Ir al final de la respuesta</button>}
       {result.words!=null&&<p className="al-note">{result.words} palabras generadas · {result.lengthTarget>0?"objetivo aproximado: "+result.lengthTarget+" · ":""}máximo {result.maxWords}</p>}</header>
       {warnings.length>0&&<div className="al-warning" role="status"><ul>{warnings.map(w=><li key={w}>{w}</li>)}</ul>{result.tooShort&&result.type!=="assessment"?<button type="button" disabled={busy} onClick={e=>run(e,false,true)}>Ampliar al objetivo</button>:!result.draft&&<button type="button" disabled={busy} onClick={e=>run(e,true)}>Generar una versión más breve</button>}</div>}
+      {result.workflow?.route==="especialistas"&&<p className="al-note">Revisión adicional: {result.workflow.review==="sin observaciones"?"sin observaciones en las secciones revisadas":result.workflow.review==="pendiente"?"pendiente; revisá el borrador antes de usarlo":"hay observaciones para revisar"}.</p>}
+      {result.workflow&&new URLSearchParams(location.search).has("piloto")&&<p className="al-note">Piloto: {result.workflow.route} · {result.workflow.calls} consultas · {result.workflow.tokens} tokens informados · {(result.workflow.ms/1000).toFixed(1)} s</p>}
       {result.imageStatus==="ok"&&<p className="al-note">Imágenes localizadas con Openverse; Openverse no avala esta ficha. Revisá su pertinencia y licencia antes de usarla.</p>}
       {result.imageStatus==="empty"&&<p role="status">No encontré imágenes con los permisos requeridos. La ficha queda sin imágenes de catálogo.</p>}
       {result.imageStatus==="unavailable"&&<p role="status">Openverse no pudo responder. La ficha se generó igual.</p>}
@@ -175,6 +183,7 @@ export default function AgentLabPage() {
       </>}
       <p ref={end} tabIndex={-1} className="al-note">Fin de la respuesta</p>
     </article>}
+    {new URLSearchParams(location.search).has("perfiles")&&<AgentLabProfileEditor onTry={setTestProfile}/>}
     <p className="al-note">Laboratorio. La consigna y los textos de las fuentes se envían a Groq. No incluyas datos de estudiantes. Nada se guarda ni se publica en PyClass.</p>
     </div>
   </main>;

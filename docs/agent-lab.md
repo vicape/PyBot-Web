@@ -29,3 +29,8 @@ En «Evaluación» se puede pegar un enlace HTTPS público (HTML, TXT o Markdown
 El análisis devuelve temas con evidencia literal verificable. El docente elige qué evaluar; por defecto se instruye al generador a limitarse a la selección y se verifica su lista declarada. Todavía requiere revisión docente de cada consigna. No se persiste el archivo, el material ni la evaluación. El análisis lee hasta 8.500 caracteres y avisa si es parcial.
 
 Material de referencia también está disponible fuera del modo Evaluación. Leé PDFs públicos con texto, con páginas opcionales y fragmentos identificados por página física; archivos escaneados o protegidos requieren texto pegado. El piloto analiza hasta 110 páginas y envía solo extractos. En “Más opciones”, un máximo explícito activa un objetivo aproximado del 93% y marca la ficha como corta si no llega al 80%; nunca se supera el máximo publicado.
+
+### Piloto de especialistas
+- Plan pedagógico y selección de fragmentos antes de generar. Se limita el trabajo extra a una revisión de secciones clave en casos con fuentes o evaluaciones complejas. No se reintenta una revisión que supera la cuota o el tiempo.
+- `?piloto=directo` muestra el flujo de una sola consulta; `?piloto=especialistas` muestra consultas, tokens reportados y tiempo del servidor para comparar. Ambos usan las mismas fuentes recuperadas. La revisión no es una certificación.
+- `?perfiles=1` abre la biblioteca del proyecto aislado **PyClass Auth Staging**. Los perfiles activos requieren sesión de pruebas; sin sesión se aplican las reglas incorporadas. Solo superadministradores o editores autorizados para ese piloto pueden guardar y activar; probar una versión no la publica. No guarda datos de estudiantes. Los perfiles no están habilitados en producción.

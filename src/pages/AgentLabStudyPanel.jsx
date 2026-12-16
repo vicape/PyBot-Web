@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { parsePyClassContent } from "../lib/agentLabStudy.js";
 
-export default function AgentLabStudyPanel({onScope, busy, assessment, query, suggestedUrl}) {
+export default function AgentLabStudyPanel({onScope, busy, assessment, type, query, suggestedUrl}) {
   const [mode,setMode]=useState("link"),[url,setUrl]=useState(""),[text,setText]=useState(""),[filename,setFilename]=useState(""),[loading,setLoading]=useState(false);
   const [result,setResult]=useState(null),[selected,setSelected]=useState([]),[strict,setStrict]=useState(true),[problem,setProblem]=useState("");
   const [units,setUnits]=useState([]),[pick,setPick]=useState(""),[pending,setPending]=useState(null);
@@ -27,7 +27,7 @@ export default function AgentLabStudyPanel({onScope, busy, assessment, query, su
     const id=++serial.current;
     setLoading(true);setProblem("");setResult(null);onScope({active:true,ready:false,topics:[],strict});
     try{
-      let body={operation:"analyze-study",reference:!assessment,query,pageStart,pageEnd};
+      let body={operation:"analyze-study",reference:!assessment,type,query,pageStart,pageEnd};
       if(mode==="link"){
         const path=parsePyClassContent(url.trim(),location.hostname);
         if(path){
@@ -37,7 +37,7 @@ export default function AgentLabStudyPanel({onScope, busy, assessment, query, su
           if(material.units){setPending(path);setUnits(material.units);if(!material.units.length)setProblem("Esta colección no tiene unidades legibles.");return;}
           body={...body,text:material.text,title:material.title,partial:material.partial};
         }else{body.url=url.trim();}
-      }else{body={...body,text:text.slice(0,8500),title:filename||"Apunte pegado",partial:text.length>8500};}
+      }else{body={...body,text:text.slice(0,55000),title:filename||"Apunte pegado",partial:text.length>55000};}
       const response=await fetch("/api/agent-lab/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       const r=await response.json();
       if(id!==serial.current)return;
@@ -69,7 +69,7 @@ export default function AgentLabStudyPanel({onScope, busy, assessment, query, su
       <button type="button" disabled={!pick||loading||busy} onClick={()=>analyze(true)}>Leer unidad seleccionada</button></>}
     {problem&&<p role="alert" className="al-warning">{problem}</p>}
     {result&&<section className="al-block"><h3>{assessment?"Temas encontrados":"Material leído"}</h3><p className="al-note">{result.title}{result.totalPages?" · "+result.totalPages+" páginas":""}{assessment?" · Desmarcá lo que no querés evaluar.":""}</p>
-      {result.partial&&<p className="al-warning">Se usaron fragmentos, no todo el documento. Si falta una sección, indicá sus páginas.</p>}
+      {result.partial&&<p className="al-warning">PyClass seleccionó fragmentos para tu pedido. Podés ajustar las páginas si querés revisar una sección distinta.</p>}
       <details open={assessment||undefined}><summary>{assessment?"Revisar temas":"Ver fragmentos y páginas"}</summary>{result.topics.map((t,i)=><div key={i} className="al-original"><label className="al-study-check"><input type="checkbox" checked={selected.includes(i)} onChange={e=>{
         const ids=e.target.checked?[...selected,i]:selected.filter(k=>k!==i);setSelected(ids);publish(result,ids,strict);
       }}/> {t.label}{assessment&&t.page?" · pág. PDF "+t.page:""}</label><p className="al-note">{t.evidence}</p></div>)}</details>

@@ -1,3 +1,4 @@
+import { selectStudyPassages } from "./agentLabRetrieval.js";
 import { lookup } from "node:dns/promises";
 import { request } from "node:https";
 import { isIP } from "node:net";
@@ -33,7 +34,7 @@ function decode(s) {
     return cp>0&&cp<=0x10ffff&&!(cp>=0xd800&&cp<=0xdfff)?String.fromCodePoint(cp):all;
   });
 }
-export function extractStudyText(body, contentType) {
+export function extractStudyText(body, contentType, options={}) {
   if(!/^text\/(?:plain|markdown|html)(?:;|$)/i.test(contentType))throw new Error("Ese formato no se puede leer por enlace. Adjuntá un TXT o Markdown, o pegá el fragmento.");
   let raw=body;
   if(/^text\/html/i.test(contentType)){
@@ -43,7 +44,13 @@ export function extractStudyText(body, contentType) {
   }
   const text=raw.replace(/\r\n?/g,"\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g," ").replace(/\n[ \t]*\n(?:[ \t\n]*)/g,"\n\n").trim();
   if(text.length<70)throw new Error("El enlace no devolvió suficiente texto legible. Pegá el fragmento o adjuntá el archivo.");
-  return {text:text.slice(0,TEXT_LIMIT),partial:text.length>TEXT_LIMIT};
+  return selectStudyText(text,options);
+}
+export function selectStudyText(text, options={}){
+ if(text.length<=TEXT_LIMIT||!options.query)return {text:text.slice(0,TEXT_LIMIT),partial:text.length>TEXT_LIMIT};
+ const chunks=(text.slice(0,150000).match(/[\s\S]{1,1650}/g)||[]).map((part,i)=>({number:i+1,text:part}));
+ const evidence=selectStudyPassages(chunks,{...options,limit:TEXT_LIMIT});
+ return {text:evidence.map(x=>x.text).join("\n\n").slice(0,TEXT_LIMIT),partial:true};
 }
 async function get(u, signal) {
   const candidates=await lookup(u.hostname,{all:true,verbatim:true});
@@ -83,7 +90,7 @@ export async function fetchStudyPage(raw,options={}) {
           return {...pdf,title,url:u.href};
         } catch(e){throw new Error(/^El PDF/.test(e.message)?e.message:"El PDF no se pudo leer. Verificá que no tenga contraseña o pegá el fragmento.");}
       }
-      return {...extractStudyText(file.toString("utf8"),r.type||""),title:u.hostname,url:u.href};
+      return {...extractStudyText(file.toString("utf8"),r.type||"",options),title:u.hostname,url:u.href};
     }
     u=urlOf(new URL(r.redirect,u).href);
   }

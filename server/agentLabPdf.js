@@ -1,6 +1,6 @@
+import { selectStudyPassages } from "./agentLabRetrieval.js";
 const PAGE_LIMIT=110;
-const fold=s=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
-export async function readStudyPdf(bytes,{query="",pageStart=1,pageEnd=0,limit=8500}={}){
+export async function readStudyPdf(bytes,{query="",type="",pageStart=1,pageEnd=0,limit=8500}={}){
   const {getDocument}=await import("unpdf/pdfjs");
   const task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,useWasm:false,stopAtErrors:true,verbosity:0});
   try {
@@ -18,17 +18,7 @@ export async function readStudyPdf(bytes,{query="",pageStart=1,pageEnd=0,limit=8
       page.cleanup(); readThrough=n;
     }
     if(!pages.length)throw new Error("El PDF no tiene texto legible en esas páginas. Si es un escaneo, pegá el texto de la sección que quieras usar.");
-    const terms=[...new Set((fold(query).match(/[\p{L}\p{N}]{4,}/gu)||[]).filter(s=>!["para","sobre","clase","guia","quiero","prepara","usando","escribi","manual","with","from","create","instrumento"].includes(s)))].slice(0,24);
-    const df=Object.fromEntries(terms.map(t=>[t,pages.filter(p=>fold(p.text).includes(t)).length]));
-    const score=p=>terms.reduce((sum,t)=>sum+(fold(p.text).includes(t)?Math.log1p(pages.length/(1+df[t])):0),0);
-    const ranked=pages.map(p=>({...p,score:score(p)})).sort((a,b)=>b.score-a.score||a.number-b.number);
-    const selected=[]; let size=0;
-    for(const {number,text} of ranked){
-      if(limit-size<180)break;
-      const excerpt=text.slice(0,Math.min(2400,limit-size-32)).trim();
-      selected.push({number,text:excerpt});size+=excerpt.length+32;
-    }
-    selected.sort((a,b)=>a.number-b.number);
+    const selected=selectStudyPassages(pages,{query,type,limit});
     return {text:selected.map(p=>"[Página PDF "+p.number+"]\n"+p.text).join("\n\n"),
       pages:selected,totalPages:doc.numPages,
       partial:pageStart>1||readThrough<doc.numPages||selected.length<pages.length||selected.some(p=>p.text.length<pages.find(x=>x.number===p.number).text.length)};
