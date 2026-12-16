@@ -61,3 +61,40 @@ export function listAssignedProgressTypes(byType) {
     id, label, metric: id === "other" ? finish(other) : Object.hasOwn(byType, id) ? byType[id] : null,
   })).filter(({ metric }) => metric?.total > 0);
 }
+
+/** Group only the verified assigned snapshot; never infer unit or lesson from a title. */
+export function deriveAssignedProgressBySection(snapshotItems, learningItems) {
+  if (!Array.isArray(snapshotItems) || !snapshotItems.length || !learningItems) return null;
+  const seen = new Map(), units = new Map(), lessonOwners = new Map();
+  for (const item of snapshotItems) {
+    const {snapshotItemId, unitId, lessonId}=item || {};
+    if (![snapshotItemId,unitId,lessonId].every(id=>typeof id==="string"&&id.trim()))return null;
+    const previousOwner=lessonOwners.get(lessonId);
+    if(previousOwner!==undefined&&previousOwner!==unitId)return null;
+    lessonOwners.set(lessonId,unitId);
+    const identity=JSON.stringify([unitId,lessonId,item.type||"material",isSnapshotItemRequired(item)]);
+    if(seen.has(snapshotItemId)){
+      if(seen.get(snapshotItemId)!==identity)return null;
+      continue;
+    }
+    seen.set(snapshotItemId,identity);
+    if(!units.has(unitId))units.set(unitId,{id:unitId,title:item.unitTitle||"Unidad",items:[],lessons:new Map()});
+    const u=units.get(unitId);
+    u.items.push(item);
+    if(!u.lessons.has(lessonId))u.lessons.set(lessonId,{id:lessonId,title:item.lessonTitle||"Lección",items:[]});
+    u.lessons.get(lessonId).items.push(item);
+  }
+  const result=[];
+  for(const {id,title,items,lessons} of units.values()){
+    const metrics=deriveAssignedProgressMetrics(items,learningItems);
+    if(!metrics)return null;
+    const children=[];
+    for(const l of lessons.values()){
+      const metrics=deriveAssignedProgressMetrics(l.items,learningItems);
+      if(!metrics)return null;
+      children.push({id:l.id,title:l.title,metrics});
+    }
+    result.push({id,title,metrics,lessons:children});
+  }
+  return result;
+}
