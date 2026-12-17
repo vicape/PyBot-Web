@@ -331,7 +331,11 @@ function SnapshotItemCard({
       !showMarkComplete &&
       !showEvidenceSubmit ? (
         <p className="auth-card__muted" style={{ margin: "0.35rem 0 0", fontSize: "0.9em" }}>
-          {item.type === "exercise" ? t("pcReaderExerciseSeparate") : "Se completa al entregar la actividad."}
+          {item.type === "exercise"
+            ? t("pcReaderExerciseSeparate")
+            : item.type === "quiz"
+              ? t("pcReaderQuizReadOnly")
+              : "Se completa al entregar la actividad."}
         </p>
       ) : null}
     </li>
